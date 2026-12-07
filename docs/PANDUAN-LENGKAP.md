@@ -188,6 +188,7 @@ Mode demo berguna untuk mencoba seluruh alur — termasuk dashboard admin — se
 | Upload logo gagal di mode Supabase | Bucket `media` belum dibuat/publik — lihat Bagian 4, atau gunakan *Uji Koneksi* di tab Koneksi Supabase |
 | Warna/logo tidak berubah di halaman publik | Tekan Ctrl+Shift+R (hard refresh) — pengaturan dimuat asinkron; pastikan tombol Simpan pada tab terkait sudah diklik |
 | Katalog kosong setelah connect | SQL belum dijalankan, atau seed tertimpa — cek Table Editor `applications` |
+| Toast kuning "Gagal memuat pengaturan: permission denied for table website_settings" dan tombol Masuk tidak merespons | Kebijakan (policy) baca publik belum terpasang di database — biasanya skema SQL pernah dijalankan sebagian. Jalankan **`sql/perbaikan-policy.sql`** di SQL Editor (aman diulang), muat ulang dengan **Ctrl+Shift+R**. Verifikasi: `sql/cek-storage.sql` blok 7 (inventaris kebijakan per tabel) |
 | Login ditolak "bukan admin" | User belum tercatat di tabel `admins` — lihat Bagian 5 langkah 3 |
 | Login gagal: "Email belum dikonfirmasi / Email not confirmed" | User dibuat tanpa **Auto Confirm User** — Authentication → Users → klik titik tiga pada user → **Confirm user**; atau matikan **Confirm email** di Authentication → Sign In → Providers → Email |
 | Login ditolak "belum tercatat di tabel admins" padahal user sudah dibuat | User dibuat **sebelum** skema SQL dijalankan sehingga trigger tidak mencatatnya — jalankan SQL *backfill* pada Bagian 5 langkah 3, atau `sql/cek-storage.sql` Perbaikan D; cek status lengkap di blok 6 file yang sama |

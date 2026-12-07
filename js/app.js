@@ -758,7 +758,20 @@
     document.querySelectorAll("[data-nav]").forEach(function (a) {
       if (a.dataset.nav === document.body.dataset.page) { a.classList.add("is-active"); a.setAttribute("aria-current", "page"); }
     });
-    Promise.all([DB.getSettings(), DB.getCategories().catch(function () { return []; })]).then(function (res) {
+    /* PENTING: kegagalan memuat pengaturan/kategori TIDAK BOLEH membatalkan
+       boot halaman — kalau dibatalkan, initLogin tidak pernah terpasang dan
+       tombol "Masuk" mati (tidak bereaksi). Karena itu tiap Promise diberi
+       .catch sendiri; error hanya dilaporkan sebagai toast peringatan. */
+    Promise.all([
+      DB.getSettings().catch(function (e) {
+        console.warn("Pengaturan gagal dimuat:", e);
+        UI.toast("warning", "Pengaturan gagal dimuat",
+          String(e.message || e) + " — website tetap berjalan dengan pengaturan bawaan. " +
+          "Bila pesannya 'permission denied', jalankan sql/perbaikan-policy.sql di Supabase SQL Editor, lalu muat ulang (Ctrl+Shift+R).");
+        return {};
+      }),
+      DB.getCategories().catch(function () { return []; })
+    ]).then(function (res) {
       state.settings = res[0] || {};
       state.categories = res[1] || [];
       UI.applyGlobalUI();

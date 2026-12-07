@@ -5,7 +5,7 @@
 -- CARA PAKAI: Supabase Dashboard -> SQL Editor -> New query ->
 -- salin SELURUH isi file ini -> Run -> baca hasil tiap blok.
 --
--- Semua perintah pada bagian 1-6 hanya MEMBACA (tidak mengubah apa pun).
+-- Semua perintah pada bagian 1-7 hanya MEMBACA (tidak mengubah apa pun).
 -- Bagian "PERBAIKAN OPSIONAL" di bawah sengaja diberi tanda komentar;
 -- lepaskan tanda -- pada baris yang dibutuhkan lalu Run lagi.
 -- ============================================================================
@@ -71,6 +71,19 @@ select u.id, u.email, u.email_confirmed_at,
 from auth.users u
 left join public.admins a on a.user_id = u.id
 order by u.created_at;
+
+-- ---------------------------------------------------------------------------
+-- 7) INVENTARIS KEBIJAKAN (RLS) PER TABEL — pemetaan singkat keadaan database.
+--    Jumlah yang BENAR: categories=2, applications=2, inquiries=4,
+--    follow_ups=1, testimonials=2, website_settings=2, faqs=2, posts=2,
+--    admins=3. Ada tabel dengan jumlah lebih kecil / kosong = kebijakan
+--    kurang — jalankan sql/perbaikan-policy.sql.
+-- ---------------------------------------------------------------------------
+select tablename, count(*) as jumlah_policy
+from pg_policies
+where schemaname = 'public'
+group by tablename
+order by tablename;
 
 -- ============================================================================
 -- PERBAIKAN OPSIONAL — jalankan HANYA bagian yang diperlukan.
