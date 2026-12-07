@@ -19,10 +19,10 @@
 window.APLIKASIKU_CONFIG = {
   /* --- Supabase (WAJIB diisi untuk produksi) ---
      Contoh: "https://abcdefghijk.supabase.co" */
-  SUPABASE_URL: "https://zfjxwpjowqsqwowyppni.supabase.co",
+  SUPABASE_URL: "",
 
   /* --- Supabase anon/public key (bukan service_role!) --- */
-  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpmanh3cGpvd3FzcXdvd3lwcG5pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MDcxNjAsImV4cCI6MjExMjE4MzE2MH0._XOur131HKR2h1JjC82aROAmE6X4Wj_BlbcEhlcW8Gs",
+  SUPABASE_ANON_KEY: "",
 
   /* Nama bucket Supabase Storage untuk logo/thumbnail/screenshot */
   STORAGE_BUCKET: "media",
@@ -30,7 +30,7 @@ window.APLIKASIKU_CONFIG = {
   /* Nomor WhatsApp default (format internasional tanpa + / spasi).
      Nilai ini hanya fallback awal — nomor aktif diambil dari
      Pengaturan Website di dashboard admin (tabel website_settings). */
-  DEFAULT_WHATSAPP: "6281214447790",
+  DEFAULT_WHATSAPP: "6281234567890",
 
   /* Domain final untuk SEO (canonical, sitemap, Open Graph).
      Contoh: "https://www.aplikasiku.nd" — biarkan kosong saat masih lokal. */
