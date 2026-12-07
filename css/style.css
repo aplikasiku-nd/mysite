@@ -722,3 +722,20 @@ body.theme-navbar-dark .navbar__link:hover,body.theme-navbar-dark .navbar__link.
 body.theme-navbar-dark .navbar__toggle{color:#fff}
 body.theme-navbar-dark .navbar .btn--outline{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
 body.theme-navbar-dark .navbar .btn--outline:hover{border-color:#fff;background:rgba(255,255,255,.12);color:#fff}
+
+/* ---------- Halaman Demo Viewer (demo.html) ----------
+   Menampilkan aplikasi demo (index.html) di dalam iframe sandbox.
+   Konten demo diambil dari tabel app_demos — tanpa tautan file langsung. */
+body[data-page="demo"]{background:#f1f5f9;min-height:100vh;display:flex;flex-direction:column}
+.dv-main{flex:1;display:flex;flex-direction:column}
+.dv-topbar{background:#fff;border-bottom:1px solid rgba(15,23,42,.08);position:sticky;top:0;z-index:50;box-shadow:0 2px 10px rgba(15,23,42,.04)}
+.dv-topbar__in{max-width:1200px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.dv-brand img{height:30px;display:block}
+.dv-title{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.dv-title b{font-family:var(--font-head);font-size:1.02rem;color:var(--navy-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dv-sub{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--text-3)}
+.dv-actions{display:flex;gap:10px;flex-wrap:wrap}
+.dv-note{max-width:1200px;margin:0 auto;padding:0 20px 10px;font-size:.78rem;color:var(--text-3)}
+.dv-mount{max-width:1200px;margin:0 auto;width:100%;padding:20px}
+.dv-framebox{flex:1;display:none;max-width:1400px;width:100%;margin:0 auto;padding:16px}
+.dv-frame{width:100%;height:calc(100vh - 130px);min-height:420px;border:1px solid rgba(15,23,42,.08);border-radius:16px;background:#fff;box-shadow:0 4px 24px rgba(15,23,42,.06)}

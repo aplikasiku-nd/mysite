@@ -13,6 +13,7 @@ Website katalog, showcase, dan pemasaran aplikasi digital untuk bisnis, lembaga,
 | Beranda | Hero + ilustrasi dashboard, statistik dinamis (animasi hitung), aplikasi unggulan, keunggulan, testimoni, CTA |
 | Katalog | Pencarian nama, filter kategori & status, urutkan (terbaru/populer/A-Z), tampilan grid & list, load more, skeleton, empty state |
 | Detail Aplikasi | Deskripsi, latar belakang, manfaat, fitur lengkap, screenshot (lightbox), video demo, teknologi, harga, status, target pengguna, link demo/aplikasi, rekomendasi aplikasi lain, Schema.org SoftwareApplication |
+| **Demo Terpasang (v1.2)** | Unggah **1 file index.html per aplikasi** dari admin; pengunjung mencoba lewat halaman `demo.html` (iframe sandbox, origin terpisah). Konten disimpan di tabel `app_demos` — **tanpa tautan file langsung**; tombol **Unduh Demo** hanya muncul bila admin mengizinkan (sakelar per aplikasi; unduhan via Blob). Bendera `has_demo`/`demo_allow_download` disinkronkan trigger |
 | Kategori | Segmentasi pengguna (Pendidikan, Bisnis, Yayasan & Organisasi, Umum) + grid kategori dari database |
 | Layanan | 8 layanan lengkap dengan manfaat + alur kerja 6 langkah |
 | Kontak | Formulir pemesanan lengkap (tersimpan ke tabel `inquiries`), lanjut via WhatsApp otomatis, FAQ dinamis |
@@ -36,6 +37,7 @@ aplikasiku-nd/
 ├── blog.html             # Artikel edukasi (?slug= untuk baca)
 ├── login.html            # Login admin
 ├── admin.html            # Dashboard admin
+├── demo.html             # Viewer demo aplikasi (iframe sandbox) (?app=<id>)
 ├── css/
 │   └── style.css         # Design system lengkap (navy + electric blue)
 ├── js/
@@ -45,7 +47,10 @@ aplikasiku-nd/
 │   ├── app.js            # Logika semua halaman publik
 │   └── admin.js          # Logika dashboard admin
 ├── sql/
-│   └── supabase-schema.sql  # SQL lengkap: tabel, RLS, storage, seed data
+│   ├── supabase-schema.sql  # SQL lengkap: tabel, RLS, storage, seed data
+│   ├── tambah-demo.sql      # Upgrade database lama: tabel app_demos (fitur demo)
+│   ├── perbaikan-policy.sql # Perbaikan kebijakan RLS (aman diulang, laporan OK/GAGAL)
+│   └── cek-storage.sql      # Diagnostik bucket/policy/admin + alat perbaikan
 ├── docs/
 │   └── PANDUAN-LENGKAP.md   # Panduan Supabase, deploy, admin, pengelolaan
 ├── assets/img/           # Logo, favicon, og-image, thumbnail & screenshot contoh

@@ -32,10 +32,12 @@ Panduan operasional dari nol sampai website live dan dikelola sehari-hari.
 1. Di Dashboard Supabase, buka menu **SQL Editor** → **New query**.
 2. Buka file `sql/supabase-schema.sql` dari proyek ini, **salin seluruh isinya**, tempel ke editor, lalu klik **Run**.
 3. Jika berhasil akan muncul `Success. No rows returned`. Verifikasi di **Table Editor** — tabel yang harus muncul:
-   `categories, applications, inquiries, follow_ups, testimonials, website_settings, faqs, posts, admins`.
-4. Skema sudah berisi: foreign key, index, trigger `updated_at`, fungsi `increment_app_view`, **RLS aktif di semua tabel**, bucket Storage `media`, serta **data contoh** (10 kategori, 10 aplikasi, FAQ, testimoni, 3 artikel, pengaturan).
+   `categories, applications, app_demos, inquiries, follow_ups, testimonials, website_settings, faqs, posts, admins`.
+4. Skema sudah berisi: foreign key, index, trigger `updated_at`, fungsi `increment_app_view`, **RLS aktif di semua tabel**, bucket Storage `media`, tabel `app_demos` untuk fitur Aplikasi Demo (Bagian 8), serta **data contoh** (10 kategori, 10 aplikasi, FAQ, testimoni, 3 artikel, pengaturan).
 
 > Jalankan sekali saja. Menjalankan ulang aman (semua perintah memakai `if not exists` / `on conflict do nothing`), namun tidak perlu.
+>
+> **Database yang sudah lama berjalan** (belum punya tabel `app_demos`) tidak perlu mengulang seluruh skema — cukup jalankan `sql/tambah-demo.sql`: menambahkan tabel demo + kolom bendera + trigger + kebijakan RLS secara aman (tiap langkah melaporkan `OK`/`GAGAL` di panel hasil Run).
 
 ## 3. Mengatur URL & API Key
 
@@ -132,7 +134,8 @@ File `vercel.json` di proyek ini menambahkan URL ramah SEO `https://domain/aplik
    - **Deskripsi singkat** (1-2 kalimat, tampil di kartu) dan **deskripsi lengkap** (pisahkan paragraf dengan baris kosong).
    - **Latar belakang, manfaat, fitur** — fitur ditulis satu per baris; 3 fitur pertama tampil di kartu katalog.
    - **Screenshot** — unggah satu per satu atau tempel URL per baris; tampil sebagai galeri dengan lightbox.
-   - **Link demo / aplikasi utama / video** — kosongkan bila belum ada; tombol demo akan otomatis mengarah ke WhatsApp. Untuk video, tempel URL YouTube.
+   - **Link demo / aplikasi utama / video** — kosongkan bila belum ada; tombol demo akan otomatis mengarah ke WhatsApp. Untuk video, tempel tautan YouTube bentuk apa pun (`watch?v=…`, `youtu.be/…`, `/shorts/…`, `/embed/…`; Vimeo dan Google Drive juga didukung) — website otomatis mengubahnya menjadi format embed. Syarat video bisa tampil: status **Publik atau Tidak Terdaftar** (bukan Privat) dan pengaturan **Allow embedding** aktif di YouTube Studio; jika tidak, muncul pesan "menolak untuk terhubung".
+   - **Aplikasi Demo — Unggah index.html** — pasang demo yang BISA DICOBA pengunjung langsung dari website (lihat Bagian 8).
    - **Harga & tipe harga** — `Sekali Bayar`/`Langganan` isi angka (tanpa titik); `Konsultasi`/`Gratis` biarkan 0.
    - **Status** — `Tersedia` / `Dalam Pengembangan` / `Segera Hadir` (jadi badge warna di kartu).
    - **Unggulan** — aktifkan untuk menampilkan aplikasi di beranda (maks. 3 terbaik agar grid rapi).
@@ -140,7 +143,32 @@ File `vercel.json` di proyek ini menambahkan URL ramah SEO `https://domain/aplik
 3. Klik **Simpan** → aplikasi langsung tampil di katalog, kategori, dan pencarian.
 4. Gunakan ikon **mata** untuk pratinjau halaman publik, **pensil** untuk edit, **tempat sampah** untuk hapus (ada dialog konfirmasi).
 
-## 8. Pengelolaan Website Harian
+## 8. Fitur Aplikasi Demo (index.html)
+
+Fitur ini menambahkan demo yang **bisa dicoba langsung oleh pengunjung** dari website — tanpa sesi terjadwal dan tanpa tautan file yang bisa disebar. Demo berbentuk **satu file `index.html`** per aplikasi, diunggah dari dashboard admin.
+
+**Cara kerja**
+
+- Admin membuka **Manajemen Aplikasi** → edit/tambah aplikasi → bagian **Aplikasi Demo — Unggah index.html** → pilih file → **Simpan**. Status demo (nama file, ukuran, izin unduh) tampil di form, dengan tombol **Pratinjau** dan **Hapus**.
+- Pengunjung melihat tombol **Demo** pada kartu katalog dan **Coba Demo** di halaman detail → membuka halaman `demo.html` yang menjalankan demo di dalam **iframe sandbox** (origin terpisah — demo tidak dapat mengakses halaman website, cookie, maupun localStorage).
+- **Tidak ada tautan file langsung**: konten demo disimpan di tabel `app_demos` (database), bukan sebagai file di bucket publik, sehingga tidak ada URL yang bisa dibagikan atau di-*right-click save*.
+- **Unduhan dikendalikan admin**: sakelar **"Izinkan pengunjung mengunduh file demo"** di form aplikasi. Nonaktif (bawaan) → tombol unduh tidak muncul di mana pun. Aktif → tombol **Unduh Demo** tampil di halaman detail dan viewer; file dibuat sebagai *Blob* dari konten, tetap tanpa URL publik.
+- Kolom `has_demo` dan `demo_allow_download` pada tabel `applications` dirawat otomatis oleh trigger — kartu/detail/table admin langsung ikut berubah.
+
+**Syarat file demo**
+
+1. Satu file `index.html` mandiri: CSS/JS **inline** atau dimuat dari CDN; gambar sebaiknya base64 atau URL eksternal. File pendamping (style.css lokal, js/app.js lokal) **tidak akan terbaca** oleh viewer.
+2. Ukuran maksimal **5MB** (Supabase) / **1,5MB** (Mode Demo, karena batas localStorage).
+3. Demo berjalan di sandbox tanpa akses penyimpanan browser — hindari fitur yang bergantung `localStorage`/`cookie` di dalam demo, dan **jangan pernah** menaruh kode/data rahasia di file demo (pengunjung memang bisa melihat dan menjalankannya).
+
+**Instalasi**
+
+- Instalasi baru: sudah termasuk di `sql/supabase-schema.sql` (bagian 13) — tidak ada langkah tambahan.
+- Database lama: jalankan `sql/tambah-demo.sql` di SQL Editor (aman diulang; tiap langkah melaporkan `OK`/`GAGAL`), lalu Ctrl+Shift+R.
+
+> **Catatan kejujuran teknis**: proteksi "tidak bisa diunduh" berhenti pada level tampilan — tidak ada file dan tidak ada tombol unduh. Pengguna ahli yang sengaja mengekstrak konten halaman secara teknis tetap bisa melihat kode demo yang mereka jalankan; itu sifat semua aplikasi web. Untuk kode yang benar-benar rahasia, batasi yang di-demo dan jangan sertakan modul inti.
+
+## 9. Pengelolaan Website Harian
 
 - **Nomor WhatsApp**: menu **Pengaturan Website** → tab *Kontak & Sosial* → kolom *Nomor WhatsApp* (format `62xxx`). Semua tombol WA di seluruh halaman mengikuti nomor ini.
 - **Logo, favicon & identitas**: tab *Identitas & Logo* — unggah logo utama (navbar), logo putih (footer), favicon, dan gambar Open Graph; berkas tersimpan di Storage folder `brand/`. Klik *Pilih Gambar* → terunggah → *Simpan Identitas*. Tombol *Hapus* mengosongkan slot (kembali ke logo bawaan).
@@ -155,19 +183,19 @@ File `vercel.json` di proyek ini menambahkan URL ramah SEO `https://domain/aplik
 - **Statistik beranda**: angka *Total Pengguna* dan *Proyek Selesai* diatur di **Pengaturan Website** tab *SEO & Statistik*; angka *Total Aplikasi* dan *Total Kategori* dihitung otomatis dari katalog.
 - **SEO**: *SEO Title* dan *Meta Description* di **Pengaturan Website** tab *SEO & Statistik* dipakai sebagai judul/deskripsi situs. Untuk hasil maksimal di Google, lengkapi deskripsi tiap aplikasi dan rutin terbitkan artikel.
 
-## 9. Mode Demo
+## 10. Mode Demo
 
 Website berjalan dalam **Mode Demo** bila `SUPABASE_URL`/`SUPABASE_ANON_KEY` di `js/config.js` masih kosong.
 
 - Seluruh halaman dan CRUD berfungsi memakai **data contoh** yang tersimpan di `localStorage` browser.
 - Login admin demo: `admin@aplikasiku.nd` / `demo1234` (tercantum di halaman login).
-- Upload gambar dibatasi 400KB dan tersimpan sementara di browser.
+- Upload gambar dibatasi 400KB dan tersimpan sementara di browser; unggahan file demo (index.html) dibatasi 1,5MB.
 - Data demo **tidak** terlihat oleh orang lain dan tidak menghubungi server apa pun.
 - Begitu Supabase diisi, mode demo otomatis nonaktif (badge "Mode Demo" hilang).
 
 Mode demo berguna untuk mencoba seluruh alur — termasuk dashboard admin — sebelum database nyata disiapkan.
 
-## 10. Keamanan & Pemeliharaan
+## 11. Keamanan & Pemeliharaan
 
 - **Kunci**: hanya `anon` key di frontend. Jangan pernah membagikan `service_role` key. Bila terlanjur, **rotate** key di Supabase → Settings → API.
 - **RLS aktif di semua tabel** — jangan dinonaktifkan. Uji: buka website dalam mode incognito; Anda harus bisa membaca katalog tetapi tidak bisa mengubah apa pun.
@@ -196,4 +224,9 @@ Mode demo berguna untuk mencoba seluruh alur — termasuk dashboard admin — se
 | Halaman admin putih / tidak mereaksi setelah login | Cache JS lama — tekan **Ctrl+Shift+R**; pastikan `js/admin.js` dan `js/supabase.js` versi terbaru sudah diunggah ke hosting |
 | Upload gagal di mode Supabase | Cek kebijakan storage pada SQL (Bagian 12 skema) dan pastikan login admin aktif |
 | Formulir gagal terkirim | Validasi RLS menolak input — pastikan nama, WA (8-20 digit), email berisi `@`, dan deskripsi terisi |
+| Video demo: "www.youtube.com menolak untuk terhubung" | Tautan berformat `watch?v=` tidak boleh ditampilkan di iframe — versi terbaru otomatis mengonversi semua bentuk tautan ke `/embed/` (perbarui `js/app.js` + Ctrl+Shift+R). Tetap menolak? Video bersifat **Privat** atau **Allow embedding** dimatikan pemiliknya — YouTube Studio → video → Detail → cek "Layanan penyematan" |
+| Tombol "Coba Demo" tidak muncul padahal demo sudah diunggah | Database lama belum punya tabel `app_demos`/kolom bendera — jalankan **`sql/tambah-demo.sql`**, lalu Ctrl+Shift+R. Di Mode Demo: perbarui semua file (terutama `js/supabase.js`, `js/demo-data.js`) lalu hard refresh |
+| Demo terbuka kosong/putih di halaman demo.html | File demo tidak mandiri — viewer hanya menjalankan SATU file `index.html`; gabungkan CSS/JS inline (atau CDN) dan gambar base64. Demo yang memakai `localStorage` juga bisa gagal karena sandbox tidak memberi akses penyimpanan |
+| Upload demo gagal "permission denied for table app_demos" | Kebijakan tabel demo belum terpasang — jalankan `sql/tambah-demo.sql` (Bagian 4 di dalamnya membuat 2 kebijakan RLS) dan pastikan login admin aktif, lalu Ctrl+Shift+R |
+| Tidak bisa mengunggah file demo lebih dari batas | Mode Demo membatasi 1,5MB (localStorage), Supabase 5MB — padatkan demo (perkecil gambar, hapus pustaka tak terpakai) atau hubungkan Supabase |
 | Halaman detail kosong | URL kehilangan `?id=<slug>` — gunakan tombol Detail dari katalog |

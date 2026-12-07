@@ -85,8 +85,17 @@
         var db = JSON.parse(raw);
         // migrasi ringan bila struktur lama kurang tabel
         var seed = window.DEMO_DATA || {};
-        ["categories", "applications", "inquiries", "follow_ups", "testimonials", "faqs", "posts"].forEach(function (t) {
+        ["categories", "applications", "app_demos", "inquiries", "follow_ups", "testimonials", "faqs", "posts"].forEach(function (t) {
           if (!Array.isArray(db[t])) db[t] = clone(seed[t] || []);
+        });
+        /* backfill bendera demo untuk data lama yang belum punya has_demo */
+        var seedApps = {};
+        (seed.applications || []).forEach(function (a) { seedApps[a.id] = a; });
+        db.applications.forEach(function (a) {
+          if (typeof a.has_demo === "undefined" && seedApps[a.id]) {
+            a.has_demo = !!seedApps[a.id].has_demo;
+            a.demo_allow_download = !!seedApps[a.id].demo_allow_download;
+          }
         });
         if (!db.website_settings || typeof db.website_settings !== "object") db.website_settings = {};
         return db;
@@ -94,7 +103,7 @@
     } catch (e) { /* korup -> reseed */ }
     var fresh = {};
     var d = window.DEMO_DATA || {};
-    ["categories", "applications", "inquiries", "follow_ups", "testimonials", "faqs", "posts"].forEach(function (t) {
+    ["categories", "applications", "app_demos", "inquiries", "follow_ups", "testimonials", "faqs", "posts"].forEach(function (t) {
       fresh[t] = clone(d[t] || []);
     });
     fresh.website_settings = {};
@@ -164,6 +173,50 @@
       var app = clone(db.applications.find(function (a) { return a.slug === slug; }) || null);
       if (app) app.category = mapCategoryName(db.categories)[app.category_id] || null;
       return delay(100).then(function () { return app; });
+    },
+    getApplicationById: function (id) {
+      var db = demoLoad();
+      var app = clone(db.applications.find(function (a) { return a.id === id; }) || null);
+      if (app) app.category = mapCategoryName(db.categories)[app.category_id] || null;
+      return delay(90).then(function () { return app; });
+    },
+    /* ---------- Aplikasi Demo (index.html) ---------- */
+    getDemoByApp: function (appId, withContent) {
+      var db = demoLoad();
+      var row = db.app_demos.find(function (d) { return d.application_id === appId; }) || null;
+      if (!row) return delay(60).then(function () { return null; });
+      var out = clone(row);
+      if (!withContent) delete out.content;
+      return delay(60).then(function () { return out; });
+    },
+    saveDemo: function (appId, data) {
+      var db = demoLoad();
+      var now = new Date().toISOString();
+      var row = db.app_demos.find(function (d) { return d.application_id === appId; });
+      if (!row) {
+        row = { id: uuid(), application_id: appId, created_at: now };
+        db.app_demos.unshift(row);
+      }
+      row.file_name = data.file_name || "index.html";
+      row.content = String(data.content || "");
+      row.size_bytes = Number(data.size_bytes) || (row.content || "").length;
+      row.allow_download = !!data.allow_download;
+      row.updated_at = now;
+      /* perbarui bendera pada applications agar daftar publik langsung tahu */
+      var a = db.applications.find(function (x) { return x.id === appId; });
+      if (a) { a.has_demo = true; a.demo_allow_download = row.allow_download; a.updated_at = now; }
+      demoSave(db);
+      var meta = clone(row); delete meta.content;
+      return delay(120).then(function () { return meta; });
+    },
+    deleteDemo: function (appId) {
+      var db = demoLoad();
+      var before = db.app_demos.length;
+      db.app_demos = db.app_demos.filter(function (d) { return d.application_id !== appId; });
+      var a = db.applications.find(function (x) { return x.id === appId; });
+      if (a) { a.has_demo = false; a.demo_allow_download = false; a.updated_at = new Date().toISOString(); }
+      demoSave(db);
+      return delay(80).then(function () { return db.app_demos.length < before; });
     },
     incrementView: function (id) {
       var db = demoLoad();
@@ -347,6 +400,37 @@
     getApplication: function (slug) {
       return sb.from("applications").select("*, category:categories(id,name,slug,icon)").eq("slug", slug).maybeSingle()
         .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    getApplicationById: function (id) {
+      return sb.from("applications").select("*, category:categories(id,name,slug,icon)").eq("id", id).maybeSingle()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    /* ---------- Aplikasi Demo (index.html) ----------
+       Konten demo disimpan di tabel app_demos, BUKAN sebagai file di
+       bucket publik — sehingga tidak ada URL file yang bisa dibagikan
+       atau diunduh langsung. Tombol unduh di halaman viewer hanya muncul
+       bila admin mengizinkan (kolom allow_download). */
+    getDemoByApp: function (appId, withContent) {
+      var cols = withContent ? "*" : "id,application_id,file_name,size_bytes,allow_download,created_at,updated_at";
+      return sb.from("app_demos").select(cols).eq("application_id", appId).maybeSingle()
+        .then(function (r) { if (r.error) throw r.error; return r.data || null; });
+    },
+    saveDemo: function (appId, data) {
+      var row = {
+        application_id: appId,
+        file_name: data.file_name || "index.html",
+        content: String(data.content || ""),
+        size_bytes: Number(data.size_bytes) || String(data.content || "").length,
+        allow_download: !!data.allow_download,
+        updated_at: new Date().toISOString()
+      };
+      return sb.from("app_demos").upsert(row, { onConflict: "application_id" })
+        .select("id,application_id,file_name,size_bytes,allow_download,updated_at").single()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    deleteDemo: function (appId) {
+      return sb.from("app_demos").delete().eq("application_id", appId)
+        .then(function (r) { if (r.error) throw r.error; return true; });
     },
     incrementView: function (id) {
       return sb.rpc("increment_app_view", { p_app_id: id }).then(function (r) { if (r.error) console.warn(r.error); });

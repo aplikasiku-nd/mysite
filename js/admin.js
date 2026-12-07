@@ -281,7 +281,8 @@
           document.getElementById("ap-table").innerHTML = '<table class="table"><thead><tr><th>Aplikasi</th><th>Kategori</th><th>Harga</th><th>Status</th><th>Unggulan</th><th style="width:130px">Aksi</th></tr></thead><tbody>' +
             apps.map(function (a) {
               var p = UI.priceInfo(a);
-              return "<tr><td>" + UI.imgTag(a.thumbnail_url, "thumb " + a.name, "t-thumb") + " <span class='t-strong'>" + esc(a.name) + "</span></td>" +
+              return "<tr><td>" + UI.imgTag(a.thumbnail_url, "thumb " + a.name, "t-thumb") + " <span class='t-strong'>" + esc(a.name) + "</span>" +
+                (a.has_demo ? ' <span class="badge badge--demo" title="Demo index.html terpasang"><i class="fa-solid fa-flask"></i>Demo</span>' : "") + "</td>" +
                 "<td>" + esc(amap[a.category_id] || "-") + "</td>" +
                 "<td>" + p.main + "<div class='muted' style='font-size:.72rem'>" + esc(PRICING[a.pricing_type] || "-") + "</div></td>" +
                 "<td>" + UI.badgeStatus(a.status) + "</td>" +
@@ -321,6 +322,11 @@
 
   function aplikasiModal(app) {
     var catOpts = APP_STATE.cats.map(function (c) { return { v: c.id, t: c.name }; });
+    /* keadaan demo dipakai bersama oleh onMount & onSave — deklarasikan
+       di lingkup aplikasiModal, BUKAN di dalam onMount */
+    var pendingDemo = null;   /* file terpilih, menunggu tombol Simpan */
+    var existingDemo = null;  /* meta demo yang sudah terpasang */
+    var originalDl = false;
     openFormModal({
       title: app ? "Edit Aplikasi" : "Tambah Aplikasi",
       body:
@@ -340,7 +346,15 @@
         field('Screenshot — Upload (bisa lebih dari satu)', '<label class="file-label"><input type="file" id="f-shots-file" accept="image/*" multiple><i class="fa-solid fa-images"></i> Pilih Gambar</label><div class="up-list" id="f-shots-list"></div>', true) +
         field('Link Demo (boleh kosong)', inp("f-demo", app && app.demo_url, "url", "https://demo...")) +
         field('Link Aplikasi Utama (boleh kosong)', inp("f-appurl", app && app.application_url, "url", "https://...")) +
-        field('Link Video Demo / YouTube (opsional)', inp("f-video", app && app.video_url, "url", "https://youtube.com/watch?v=...")) +
+        field('Aplikasi Demo — Unggah index.html (opsional)',
+          '<div class="demo-up">' +
+            '<div id="f-demo-status" class="up-list"></div>' +
+            '<div class="upload-row"><label class="file-label"><input type="file" id="f-demo-file" accept=".html,.htm,text/html"><i class="fa-solid fa-file-code"></i> Pilih File index.html</label></div>' +
+            '<div style="display:flex;align-items:center;gap:10px;margin-top:8px"><label class="switch"><input type="checkbox" id="f-demo-dl"' + (app && app.demo_allow_download ? " checked" : "") + '><i></i></label><span style="font-size:.85rem;color:var(--text-2)">Izinkan pengunjung mengunduh file demo</span></div>' +
+            '<span class="hint">Unggah 1 file index.html mandiri (CSS/JS inline atau lewat CDN, gambar base64), maksimal 5MB. Pengunjung dapat MELIHAT demo lewat tombol Coba Demo di halaman demo.html yang berjalan dalam sandbox terisolasi — tanpa tautan file langsung. Tombol unduh hanya muncul bila izin di atas dicentang.</span>' +
+          '</div>', true) +
+        field('Link Video Demo / YouTube (opsional)', inp("f-video", app && app.video_url, "url", "https://www.youtube.com/watch?v=..."), false,
+          "Tempel tautan YouTube bentuk apa pun: watch?v=..., youtu.be/..., /shorts/..., atau /embed/... (Vimeo & Google Drive juga didukung). Video harus Publik/Tidak Terdaftar dan mengizinkan penyematan (Allow embedding).") +
         field('Target Pengguna', inp("f-target", app && app.target_users, "text", "cth: Sekolah, yayasan, UMKM"), true) +
         field('Teknologi (satu per baris)', ta("f-tech", lines(app && app.tech), 3, "HTML5\nSupabase"), true) +
         field('Tandai sebagai Aplikasi Unggulan', '<label class="switch"><input type="checkbox" id="f-featured"' + (app && app.is_featured ? " checked" : "") + '><i></i></label>', true) +
@@ -392,6 +406,69 @@
             }).catch(function (e) { if (++done === files.length && urls.length) cb(urls); else if (done === files.length) UI.toast("error", "Upload gagal", String(e.message || e)); });
           });
         }
+
+        /* ---------- Aplikasi Demo (index.html) ---------- */
+        var statusBox = form.querySelector("#f-demo-status");
+        var dlCb = form.querySelector("#f-demo-dl");
+        function fmtSize(b) {
+          b = Number(b) || 0;
+          if (b < 1024) return b + " B";
+          if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+          return (b / 1048576).toFixed(2) + " MB";
+        }
+        function renderDemoStatus() {
+          if (pendingDemo) {
+            statusBox.innerHTML = '<div class="up-item"><i class="fa-solid fa-file-code"></i><span>Siap diunggah: <b>' + esc(pendingDemo.file_name) + "</b> (" + fmtSize(pendingDemo.size_bytes) + ') — tersimpan saat menekan Simpan</span><button type="button" data-demo-rm title="Batalkan pilihan"><i class="fa-solid fa-xmark"></i></button></div>';
+          } else if (existingDemo) {
+            statusBox.innerHTML = '<div class="up-item"><i class="fa-solid fa-circle-check"></i><span>Demo terpasang: <b>' + esc(existingDemo.file_name) + "</b> (" + fmtSize(existingDemo.size_bytes) + ") · izin unduh: " + (existingDemo.allow_download ? "ya" : "tidak") + '</span>' +
+              '<button type="button" data-demo-view title="Pratinjau demo"><i class="fa-solid fa-eye"></i></button>' +
+              '<button type="button" data-demo-del title="Hapus demo"><i class="fa-solid fa-trash"></i></button></div>';
+          } else {
+            statusBox.innerHTML = '<div class="up-item" style="color:var(--text-3)"><i class="fa-solid fa-circle-info"></i><span>Belum ada demo terpasang.</span></div>';
+          }
+          var v = statusBox.querySelector("[data-demo-view]");
+          if (v) v.addEventListener("click", function () { window.open("demo.html?app=" + encodeURIComponent(app.id), "_blank"); });
+          var d = statusBox.querySelector("[data-demo-del]");
+          if (d) d.addEventListener("click", function () {
+            UI.confirmModal({ title: "Hapus demo?", message: "File demo akan dihapus dan tombol Coba Demo hilang dari halaman publik aplikasi ini.", yesLabel: "Hapus", danger: true }).then(function (ok) {
+              if (!ok) return;
+              DB.deleteDemo(app.id).then(function () {
+                existingDemo = null; pendingDemo = null;
+                renderDemoStatus();
+                UI.toast("success", "Demo dihapus", "Tombol Coba Demo tidak lagi tampil pada halaman publik.");
+                renderAplikasi(); /* segarkan tabel di belakang modal (badge Demo) */
+              }).catch(errToast);
+            });
+          });
+          var r = statusBox.querySelector("[data-demo-rm]");
+          if (r) r.addEventListener("click", function () { pendingDemo = null; renderDemoStatus(); });
+        }
+        if (app && typeof DB.getDemoByApp === "function") {
+          DB.getDemoByApp(app.id, false).then(function (d) {
+            if (d) { existingDemo = d; originalDl = !!d.allow_download; dlCb.checked = !!d.allow_download; }
+            renderDemoStatus();
+          }).catch(function () { renderDemoStatus(); });
+        } else {
+          renderDemoStatus();
+        }
+        form.querySelector("#f-demo-file").addEventListener("change", function () {
+          var file = this.files[0];
+          this.value = ""; /* reset agar memilih file yang sama tetap memicu event */
+          if (!file) return;
+          var maxMB = MODE === "demo" ? 1.5 : 5;
+          if (file.size > maxMB * 1024 * 1024) {
+            UI.toast("error", "File terlalu besar", "Ukuran maksimal " + maxMB + " MB" + (MODE === "demo" ? " pada Mode Demo (batas localStorage)." : "."));
+            return;
+          }
+          var fr = new FileReader();
+          fr.onload = function () {
+            pendingDemo = { file_name: file.name, content: String(fr.result), size_bytes: file.size };
+            renderDemoStatus();
+            UI.toast("info", "File siap disimpan", file.name + " (" + fmtSize(file.size) + ") — tekan Simpan untuk memasang demo.");
+          };
+          fr.onerror = function () { UI.toast("error", "Gagal membaca file", "Coba pilih ulang file index.html."); };
+          fr.readAsText(file);
+        });
       },
       onSave: function (form, done) {
         var name = form.querySelector("#f-name").value.trim();
@@ -422,9 +499,30 @@
           is_featured: form.querySelector("#f-featured").checked,
           demo: form.querySelector("#f-demo").checked
         };
-        DB.upsertApplication(row).then(function () {
-          UI.toast("success", app ? "Aplikasi diperbarui" : "Aplikasi ditambahkan", name);
-          done(); renderAplikasi();
+        DB.upsertApplication(row).then(function (saved) {
+          var appId = (saved && saved.id) || row.id || (app && app.id);
+          var finish = function () {
+            UI.toast("success", app ? "Aplikasi diperbarui" : "Aplikasi ditambahkan", name);
+            done(); renderAplikasi();
+          };
+          /* Pasang/perbarui demo index.html bila ada pilihan baru,
+             atau cukup sinkronkan izin unduh bila sakelarnya berubah */
+          if (!appId || typeof DB.saveDemo !== "function") { finish(); return; }
+          var dl = form.querySelector("#f-demo-dl").checked;
+          if (pendingDemo) {
+            DB.saveDemo(appId, { file_name: pendingDemo.file_name, content: pendingDemo.content, size_bytes: pendingDemo.size_bytes, allow_download: dl })
+              .then(function () {
+                UI.toast("success", "Demo terpasang", pendingDemo.file_name + " kini bisa dicoba pengunjung lewat tombol Coba Demo.");
+                finish();
+              })
+              .catch(function (e) { errToast(e); finish(); });
+          } else if (existingDemo && dl !== originalDl) {
+            DB.getDemoByApp(appId, true).then(function (d) {
+              if (!d) return null;
+              return DB.saveDemo(appId, { file_name: d.file_name, content: d.content, size_bytes: d.size_bytes, allow_download: dl });
+            }).then(function () { finish(); })
+              .catch(function (e) { errToast(e); finish(); });
+          } else finish();
         }).catch(function (e) { errToast(e); done(false); });
       }
     });

@@ -42,6 +42,54 @@
     if (/pengembangan/i.test(s || "")) return "pengembangan";
     return "segera";
   }
+  /* Konversi tautan video ke URL embed yang BOLEH ditampilkan di iframe.
+     YouTube menolak iframe berisi youtube.com/watch?v=... — hanya
+     youtube.com/embed/... yang diizinkan (inilah penyebab error
+     "www.youtube.com menolak untuk terhubung"). Mendukung semua bentuk
+     tautan YouTube umum + Vimeo + Google Drive. Bila tautan tidak
+     dikenali, kembalikan null (pemanggil menampilkan fallback). */
+  function embedVideoUrl(raw) {
+    var u = String(raw || "").trim();
+    if (!u) return null;
+    /* User hanya menempel ID video (11 karakter) */
+    if (/^[A-Za-z0-9_-]{11}$/.test(u)) return "https://www.youtube.com/embed/" + u + "?rel=0";
+    /* ID YouTube: watch?v= (urutan parameter apa pun), youtu.be, /embed/,
+       /shorts/, /live/, /v/, dan youtube-nocookie.com */
+    var m = u.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/i);
+    if (m) {
+      var out = "https://www.youtube.com/embed/" + m[1] + "?rel=0";
+      /* terjemahkan waktu mulai: ?t= / &start= — detik murni (90)
+         atau berformat gabungan (1h5m30s / 1m30s / 2h) */
+      var t = u.match(/[?&](?:t|start)=([0-9hms]+)(?=[&#]|$)/i);
+      if (t) {
+        var tok = t[1].toLowerCase(), sec = 0;
+        if (/^\d+$/.test(tok)) {
+          sec = parseInt(tok, 10);
+        } else if (/^(\d+h)?(\d+m)?(\d+s)?$/.test(tok)) {
+          sec = tok.match(/\d+[hms]/g).reduce(function (acc, part) {
+            var n = parseInt(part, 10);
+            if (part.charAt(part.length - 1) === "h") return acc + n * 3600;
+            if (part.charAt(part.length - 1) === "m") return acc + n * 60;
+            return acc + n;
+          }, 0);
+        }
+        if (sec > 0) out += "&start=" + sec;
+      }
+      return out;
+    }
+    /* Playlist YouTube tanpa video spesifik */
+    var list = u.match(/[?&]list=([A-Za-z0-9_-]+)/i);
+    if (list && /youtube/i.test(u)) return "https://www.youtube.com/embed/videoseries?list=" + list[1];
+    /* Vimeo */
+    m = u.match(/vimeo\.com\/(?:video\/)?(\d{6,})/i);
+    if (m) return "https://player.vimeo.com/video/" + m[1];
+    /* Google Drive */
+    m = u.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
+    if (m) return "https://drive.google.com/file/d/" + m[1] + "/preview";
+    /* Sudah berbentuk URL embed dari layanan lain — biarkan */
+    if (/^https:\/\/.*(\/embed[\/?]|player\.)/i.test(u)) return u;
+    return null;
+  }
   function priceInfo(app) {
     var t = app.pricing_type;
     if (t === "gratis") return { main: "Gratis", small: "tanpa biaya" };
@@ -79,9 +127,13 @@
     }).join("");
     var extra = (app.features || []).length > 3 ? '<span class="app-card__more">+' + ((app.features || []).length - 3) + " fitur lainnya</span>" : "";
     var p = priceInfo(app);
-    var demoHref = app.demo_url
-      ? '<a class="btn btn--outline btn--sm" href="' + esc(app.demo_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i>Demo</a>'
-      : '<a class="btn btn--outline btn--sm" href="' + waLink(waAppMsg(app.name)) + '" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i>Demo</a>';
+    /* Prioritas tombol Demo: 1) demo index.html terpasang (viewer internal),
+       2) tautan demo eksternal, 3) fallback WhatsApp */
+    var demoHref = app.has_demo
+      ? '<a class="btn btn--outline btn--sm" href="demo.html?app=' + encodeURIComponent(app.id) + '" title="Coba demo (file index.html) di halaman viewer"><i class="fa-solid fa-flask"></i>Demo</a>'
+      : (app.demo_url
+        ? '<a class="btn btn--outline btn--sm" href="' + esc(app.demo_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i>Demo</a>'
+        : '<a class="btn btn--outline btn--sm" href="' + waLink(waAppMsg(app.name)) + '" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i>Demo</a>');
     return '<article class="app-card reveal in">' +
       '<div class="app-card__media">' +
         '<a href="' + detailHref(app.slug) + '">' + imgTag(app.thumbnail_url, "Thumbnail aplikasi " + app.name) + "</a>" +
@@ -528,13 +580,25 @@
           '<div class="side-card__row"><span>Dilihat</span><b>' + (app.view_count || 0) + " kali</b></div>" +
           (app.target_users ? '<div class="side-card__row" style="align-items:flex-start"><span>Target</span><b style="max-width:210px">' + UI.esc(app.target_users) + "</b></div>" : "") +
           "<hr>" +
-          (app.demo_url
-            ? '<a class="btn btn--primary btn--block" href="' + UI.esc(app.demo_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> Coba Demo</a>'
-            : '<a class="btn btn--primary btn--block" target="_blank" rel="noopener" href="' + UI.waLink(UI.waAppMsg(app.name)) + '"><i class="fa-brands fa-whatsapp"></i> Coba Demo via WhatsApp</a>') +
+          (app.has_demo
+            ? '<a class="btn btn--primary btn--block" href="demo.html?app=' + encodeURIComponent(app.id) + '"><i class="fa-solid fa-flask"></i> Coba Demo</a>' +
+              (app.demo_allow_download
+                ? '<button class="btn btn--outline btn--block" id="dl-demo" type="button"><i class="fa-solid fa-download"></i> Unduh Demo (index.html)</button>'
+                : "")
+            : (app.demo_url
+              ? '<a class="btn btn--primary btn--block" href="' + UI.esc(app.demo_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-play"></i> Coba Demo</a>'
+              : '<a class="btn btn--primary btn--block" target="_blank" rel="noopener" href="' + UI.waLink(UI.waAppMsg(app.name)) + '"><i class="fa-brands fa-whatsapp"></i> Coba Demo via WhatsApp</a>')) +
           '<a class="btn btn--navy btn--block" href="kontak.html?app=' + encodeURIComponent(app.slug) + '"><i class="fa-solid fa-cart-shopping"></i> Pesan Aplikasi</a>' +
           '<a class="btn btn--wa btn--block" target="_blank" rel="noopener" href="' + UI.waLink(UI.waAppMsg(app.name)) + '"><i class="fa-brands fa-whatsapp"></i> Konsultasi WhatsApp</a>' +
           (app.application_url ? '<a class="btn btn--outline btn--block" href="' + UI.esc(app.application_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square"></i> Buka Aplikasi Utama</a>' : "") +
-          '<div class="demo-note"><i class="fa-solid fa-flask"></i><span>' + (app.demo ? "Aplikasi ini merupakan data contoh (" + UI.esc(app.status) + "). Hubungi kami untuk mengatur sesi demo nyata dan penawaran harga." : "Informasi harga dapat berubah. Hubungi kami untuk penawaran resmi sesuai kebutuhan Anda.") + "</span></div>" +
+          '<div class="demo-note"><i class="fa-solid fa-flask"></i><span>' +
+            (app.has_demo
+              ? "Demo tersedia berupa file index.html yang dijalankan pada halaman viewer terisolasi" +
+                (app.demo_allow_download ? " dan boleh diunduh sesuai izin admin." : " — unduhan file dinonaktifkan oleh admin.")
+              : (app.demo
+                ? "Aplikasi ini merupakan data contoh (" + UI.esc(app.status) + "). Hubungi kami untuk mengatur sesi demo nyata dan penawaran harga."
+                : "Informasi harga dapat berubah. Hubungi kami untuk penawaran resmi sesuai kebutuhan Anda.")) +
+          "</span></div>" +
         "</div>";
 
       injectJSONLD(app, p);
@@ -558,10 +622,18 @@
       }
       function videoSection(app) {
         if (!app.video_url) return "";
-        var m = String(app.video_url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/))([\w-]{6,})/);
-        var frame = m ? "https://www.youtube.com/embed/" + m[1] : UI.esc(app.video_url);
+        var src = embedVideoUrl(app.video_url);
+        if (!src) {
+          /* Tautan tidak dapat dikonversi — jangan tampilkan iframe yang
+             pasti "menolak untuk terhubung"; tawarkan tautan + petunjuk. */
+          return '<section class="detail-section reveal"><h2><i class="fa-solid fa-circle-play"></i>Video Demonstrasi</h2>' +
+            '<div class="auth-note" style="text-align:left"><i class="fa-solid fa-circle-info"></i> <b>Tautan video belum berbentuk embed.</b> ' +
+            '<a href="' + UI.esc(app.video_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka video di tab baru</a>. ' +
+            'Perbaiki di panel admin: gunakan tautan YouTube bentuk <code>youtube.com/watch?v=…</code>, <code>youtu.be/…</code>, atau <code>youtube.com/shorts/…</code>, ' +
+            'video harus Publik/Tidak Terdaftar dan mengizinkan penyematan (Allow embedding).</div></section>';
+        }
         return '<section class="detail-section reveal"><h2><i class="fa-solid fa-circle-play"></i>Video Demonstrasi</h2>' +
-          '<div style="aspect-ratio:16/9;border-radius:14px;overflow:hidden"><iframe src="' + frame + '" title="Video demo ' + UI.esc(app.name) + '" style="width:100%;height:100%;border:0" allowfullscreen loading="lazy"></iframe></div></section>';
+          '<div style="aspect-ratio:16/9;border-radius:14px;overflow:hidden"><iframe src="' + src + '" title="Video demo ' + UI.esc(app.name) + '" style="width:100%;height:100%;border:0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div></section>';
       }
       function injectJSONLD(app, p) {
         var ld = document.getElementById("jsonld-app");
@@ -577,6 +649,18 @@
       main.querySelectorAll("[data-shot]").forEach(function (img) {
         img.addEventListener("click", function () { openLightbox(img.src, img.alt); });
       });
+      /* Unduhan demo (hanya tampil bila admin mengizinkan) — file dibuat
+         sebagai Blob dari konten demo, jadi tidak ada URL file publik */
+      var dlBtn = document.getElementById("dl-demo");
+      if (dlBtn) dlBtn.addEventListener("click", function () {
+        DB.getDemoByApp(app.id, true).then(function (d) {
+          if (!d || !d.content) { UI.toast("warning", "Demo tidak tersedia", "File demo belum terpasang."); return; }
+          triggerDownload(d.content, d.file_name || "index.html");
+          UI.toast("success", "Unduhan dimulai", d.file_name || "index.html");
+        }).catch(function (e) {
+          UI.toast("error", "Gagal mengunduh demo", String(e.message || e));
+        });
+      });
       UI.initReveal();
     }).catch(function (e) {
       main.innerHTML = UI.emptyStateHTML("fa-triangle-exclamation", "Gagal memuat aplikasi", String(e.message || e), "");
@@ -589,6 +673,75 @@
     ov.innerHTML = '<div style="max-width:900px;width:100%"><img src="' + src + '" alt="' + alt + '" style="width:100%;border-radius:18px"></div>';
     ov.addEventListener("click", function () { ov.remove(); });
     document.body.appendChild(ov);
+  }
+
+  /* ---------- DEMO VIEWER (halaman demo.html) ----------
+     Menjalankan file index.html demo di dalam iframe sandbox (origin
+     terpisah). Konten diambil dari tabel app_demos — tidak ada tautan
+     file langsung; tombol unduh hanya tampil bila admin mengizinkan. */
+  function triggerDownload(content, fileName) {
+    var blob = new Blob([content], { type: "text/html;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = fileName || "index.html";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  function initDemoViewer() {
+    var id = UI.qs("app");
+    var mount = document.getElementById("demo-mount");
+    function fail(icon, title, msg) {
+      var tb = document.getElementById("dv-topbar");
+      if (tb) tb.style.display = "none";
+      var fb = document.getElementById("dv-framebox");
+      if (fb) fb.style.display = "none";
+      if (mount) mount.innerHTML = UI.emptyStateHTML(icon, title, msg, '<a class="btn btn--primary" href="katalog.html">Kembali ke Katalog</a>');
+    }
+    if (!id) {
+      fail("fa-file-circle-question", "Aplikasi tidak ditemukan", "Tidak ada parameter aplikasi pada tautan ini.");
+      return;
+    }
+    mount.innerHTML = '<div class="skeleton" style="height:70vh"></div>';
+    Promise.all([
+      typeof DB.getApplicationById === "function" ? DB.getApplicationById(id) : Promise.resolve(null),
+      DB.getDemoByApp(id, true)
+    ]).then(function (res) {
+      var app = res[0], demo = res[1];
+      var name = (app && app.name) || "Aplikasi";
+      document.title = "Demo " + name + " — " + (state.settings.site_name || "Aplikasiku.nd");
+      if (!demo || !demo.content) {
+        fail("fa-flask-vial", "Demo belum tersedia", "Aplikasi ini belum memiliki file demo yang terpasang oleh admin.");
+        return;
+      }
+      document.getElementById("dv-name").textContent = name;
+      var st = document.getElementById("dv-status");
+      if (st && app && app.status) st.textContent = app.status;
+      var back = document.getElementById("dv-back");
+      if (back && app && app.slug) back.href = UI.detailHref(app.slug);
+      var dl = document.getElementById("dv-download");
+      var note = document.getElementById("dv-note");
+      if (demo.allow_download) {
+        if (dl) {
+          dl.style.display = "";
+          dl.addEventListener("click", function () {
+            triggerDownload(demo.content, demo.file_name || "index.html");
+            UI.toast("success", "Unduhan dimulai", demo.file_name || "index.html");
+          });
+        }
+        if (note) note.textContent = "Demo dijalankan di sandbox terisolasi. File demo juga dapat diunduh sesuai izin admin.";
+      } else {
+        if (dl) dl.style.display = "none";
+        if (note) note.textContent = "Demo dijalankan di sandbox terisolasi. Unduhan file dinonaktifkan oleh admin — Anda hanya dapat mencobanya di halaman ini.";
+      }
+      var mount2 = document.getElementById("demo-mount");
+      if (mount2) mount2.innerHTML = "";
+      var box = document.getElementById("dv-framebox");
+      if (box) box.style.display = "flex";
+      var frame = document.getElementById("dv-frame");
+      if (frame) frame.srcdoc = demo.content;
+    }).catch(function (e) {
+      fail("fa-triangle-exclamation", "Gagal memuat demo", String(e.message || e));
+    });
   }
 
   /* ---------- KATEGORI ---------- */
@@ -779,7 +932,7 @@
       if (fc) fc.innerHTML = state.categories.slice(0, 6).map(function (c) {
         return '<li><a href="katalog.html?kategori=' + UI.esc(c.slug) + '"><i class="fa-solid fa-angle-right"></i>' + UI.esc(c.name.split("(")[0].trim()) + "</a></li>";
       }).join("");
-      var map = { home: initHome, katalog: initKatalog, detail: initDetail, kategori: initKategori, kontak: initKontak, blog: initBlog, login: initLogin };
+      var map = { home: initHome, katalog: initKatalog, detail: initDetail, kategori: initKategori, kontak: initKontak, blog: initBlog, login: initLogin, demo: initDemoViewer };
       var fn = map[document.body.dataset.page];
       if (fn) fn();
       UI.initReveal();

@@ -137,6 +137,10 @@ create table if not exists public.applications (
   tech              jsonb default '[]'::jsonb,
   is_featured       boolean not null default false,
   demo              boolean not null default false,
+  /* bendera fitur Aplikasi Demo (index.html) — disinkronkan otomatis
+     oleh trigger trg_demo_flags pada tabel app_demos (bagian 13) */
+  has_demo          boolean not null default false,
+  demo_allow_download boolean not null default false,
   view_count        integer not null default 0,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
@@ -633,6 +637,82 @@ Untuk lembaga pendidikan dan layanan, CRM juga berguna sebagai sistem pendaftara
 Mulailah sederhana: satu tim, satu pipeline, disiplin mencatat.',
    'assets/img/thumbs/crm-sistem-pendaftaran.svg', true, now() - interval '5 days')
 on conflict (slug) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- 13. APLIKASI DEMO (index.html) — demo yang bisa dicoba pengunjung
+--     Admin mengunggah 1 file index.html per aplikasi. Pengunjung mencoba
+--     lewat halaman demo.html (iframe sandbox), TANPA tautan file langsung.
+--     Tombol unduh hanya muncul bila admin mencentang izin unduh
+--     (kolom allow_download). Bendera has_demo/demo_allow_download pada
+--     tabel applications dirawat otomatis oleh trigger di bawah.
+-- ---------------------------------------------------------------------------
+alter table public.applications
+  add column if not exists has_demo boolean not null default false;
+alter table public.applications
+  add column if not exists demo_allow_download boolean not null default false;
+
+create table if not exists public.app_demos (
+  id             uuid primary key default gen_random_uuid(),
+  application_id uuid not null references public.applications(id) on delete cascade,
+  file_name      text not null default 'index.html',
+  content        text not null,
+  size_bytes     integer not null default 0,
+  allow_download boolean not null default false,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  unique (application_id)
+);
+
+create index if not exists idx_app_demos_app on public.app_demos(application_id);
+alter table public.app_demos enable row level security;
+
+-- Publik boleh MEMBACA (diperlukan agar demo bisa ditampilkan di viewer);
+-- tidak ada tautan file langsung — unduhan dikendalikan allow_download.
+drop policy if exists "Publik dapat membaca demo" on public.app_demos;
+create policy "Publik dapat membaca demo" on public.app_demos
+  for select using (true);
+
+drop policy if exists "Admin mengelola demo" on public.app_demos;
+create policy "Admin mengelola demo" on public.app_demos
+  for all using (public.is_admin()) with check (public.is_admin());
+
+grant select on table public.app_demos to anon, authenticated;
+grant insert, update, delete on table public.app_demos to authenticated;
+
+-- Sinkronisasi bendera has_demo / demo_allow_download di applications.
+-- security definer agar update tabel applications tidak terhalang RLS
+-- ketika trigger dijalankan atas nama admin.
+create or replace function public.sync_demo_flags()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  v_app   uuid;
+  v_count integer;
+  v_allow boolean;
+begin
+  v_app := case when tg_op = 'DELETE' then old.application_id else new.application_id end;
+
+  select count(*), coalesce(bool_or(allow_download), false)
+    into v_count, v_allow
+    from public.app_demos
+    where application_id = v_app;
+
+  update public.applications
+    set has_demo            = (v_count > 0),
+        demo_allow_download = v_allow
+    where id = v_app;
+
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$fn$;
+
+drop trigger if exists trg_demo_flags on public.app_demos;
+create trigger trg_demo_flags
+  after insert or update or delete on public.app_demos
+  for each row execute function public.sync_demo_flags();
 
 -- ============================================================================
 -- SELESAI. Cek hasil: buka Table Editor di Supabase Dashboard.

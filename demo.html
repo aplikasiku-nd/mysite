@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo Aplikasi — Aplikasiku.nd</title>
+  <meta name="description" content="Halaman viewer demo: mencoba aplikasi berbentuk index.html langsung di website tanpa mengunduh file.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="demo" class="hide-demo-pill">
+
+  <!-- Bilah atas viewer -->
+  <header class="dv-topbar" id="dv-topbar">
+    <div class="dv-topbar__in">
+      <a class="dv-brand" href="index.html" aria-label="Beranda Aplikasiku.nd">
+        <img src="assets/img/logo-mark.svg" data-brand-logo alt="Logo Aplikasiku.nd">
+      </a>
+      <div class="dv-title">
+        <b id="dv-name">Demo Aplikasi</b>
+        <span class="dv-sub">
+          <span class="badge badge--demo"><i class="fa-solid fa-flask"></i>DEMO</span>
+          <span id="dv-status"></span>
+        </span>
+      </div>
+      <div class="dv-actions">
+        <button class="btn btn--outline btn--sm" id="dv-download" type="button" style="display:none">
+          <i class="fa-solid fa-download"></i> Unduh Demo
+        </button>
+        <a class="btn btn--primary btn--sm" id="dv-back" href="katalog.html">
+          <i class="fa-solid fa-arrow-left"></i> Detail Aplikasi
+        </a>
+      </div>
+    </div>
+    <div class="dv-note" id="dv-note">Memuat demo...</div>
+  </header>
+
+  <!-- Area konten: skeleton/kesalahan di #demo-mount, iframe demo tetap terpisah -->
+  <main class="dv-main">
+    <div id="demo-mount" class="dv-mount"></div>
+    <div class="dv-framebox" id="dv-framebox" style="display:none">
+      <!-- Sandbox TANPA allow-same-origin: demo berjalan pada origin terpisah,
+           tidak dapat mengakses halaman induk maupun localStorage website. -->
+      <iframe id="dv-frame" class="dv-frame" title="Demo aplikasi"
+        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
+        referrerpolicy="no-referrer"></iframe>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
