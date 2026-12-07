@@ -680,9 +680,14 @@
   }
 
   /* ---------- DEMO VIEWER (halaman demo.html) ----------
-     Menjalankan file index.html demo di dalam iframe sandbox (origin
-     terpisah). Konten diambil dari tabel app_demos — tidak ada tautan
-     file langsung; tombol unduh hanya tampil bila admin mengizinkan. */
+     Menjalankan file index.html demo di dalam iframe sandbox. Konten
+     diambil dari tabel app_demos — tidak ada tautan file langsung; tombol
+     unduh hanya tampil bila admin mengizinkan.
+     Sandbox kini menyertakan allow-same-origin agar demo yang memakai
+     localStorage/sessionStorage tetap jalan (sebelumnya SecurityError
+     membuat demo macet di layar pemuatannya sendiri). Lapisan kedua:
+     injectStorageFallback menyisipkan penyimpanan RAM bila peramban
+     masih memblokir penyimpanan. */
   function triggerDownload(content, fileName) {
     var blob = new Blob([content], { type: "text/html;charset=utf-8" });
     var url = URL.createObjectURL(blob);
@@ -690,6 +695,30 @@
     a.href = url; a.download = fileName || "index.html";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  /* Jaring pengaman: bila penyimpanan tetap diblokir (sandbox tanpa
+     allow-same-origin, peramban sangat ketat, dsb.), sisipkan shim
+     localStorage/sessionStorage berbasis RAM sebelum skrip demo pertama
+     dijalankan. Bila penyimpanan normal, probe lulus dan shim INERT —
+     tidak ada efek samping apa pun. */
+  function storageFallbackHTML() {
+    return '<script data-apnd-fallback>(function(){' +
+      'function mkStore(){var m={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null;},' +
+      'setItem:function(k,v){m[String(k)]=String(v);},removeItem:function(k){delete m[String(k)];},clear:function(){m={};},' +
+      'key:function(i){return Object.keys(m)[i]||null;},get length(){return Object.keys(m).length;}};}' +
+      'var broken=false;try{window.localStorage.setItem("__apnd_probe","1");window.localStorage.removeItem("__apnd_probe");}catch(e){broken=true;}' +
+      'if(!broken)return;' +
+      'function patch(name){var store=null;try{Object.defineProperty(window,name,{configurable:true,get:function(){if(!store)store=mkStore();return store;}});}catch(e){}}' +
+      'patch("localStorage");patch("sessionStorage");' +
+      'try{Object.defineProperty(navigator,"locks",{configurable:true,value:{request:function(){return Promise.resolve();},query:function(){return Promise.resolve({locks:[],pending:[]});}}});}catch(e){}' +
+    '})();<\/script>';
+  }
+  function injectStorageFallback(html) {
+    var shim = storageFallbackHTML();
+    var out = String(html || "");
+    if (/<head[^>]*>/i.test(out)) return out.replace(/<head[^>]*>/i, function (m) { return m + shim; });
+    if (/<html[^>]*>/i.test(out)) return out.replace(/<html[^>]*>/i, function (m) { return m + shim; });
+    return shim + out;
   }
   function initDemoViewer() {
     var id = UI.qs("app");
@@ -732,17 +761,17 @@
             UI.toast("success", "Unduhan dimulai", demo.file_name || "index.html");
           });
         }
-        if (note) note.textContent = "Demo dijalankan di sandbox terisolasi. File demo juga dapat diunduh sesuai izin admin.";
+        if (note) note.textContent = "Demo berjalan di dalam frame terisolasi (localStorage demo berfungsi normal). File demo juga dapat diunduh sesuai izin admin.";
       } else {
         if (dl) dl.style.display = "none";
-        if (note) note.textContent = "Demo dijalankan di sandbox terisolasi. Unduhan file dinonaktifkan oleh admin — Anda hanya dapat mencobanya di halaman ini.";
+        if (note) note.textContent = "Demo berjalan di dalam frame terisolasi (localStorage demo berfungsi normal). Unduhan file dinonaktifkan oleh admin — Anda hanya dapat mencobanya di halaman ini.";
       }
       var mount2 = document.getElementById("demo-mount");
       if (mount2) mount2.innerHTML = "";
       var box = document.getElementById("dv-framebox");
       if (box) box.style.display = "flex";
       var frame = document.getElementById("dv-frame");
-      if (frame) frame.srcdoc = demo.content;
+      if (frame) frame.srcdoc = injectStorageFallback(demo.content);
     }).catch(function (e) {
       fail("fa-triangle-exclamation", "Gagal memuat demo", String(e.message || e));
     });

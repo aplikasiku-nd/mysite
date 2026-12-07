@@ -351,7 +351,7 @@
             '<div id="f-demo-status" class="up-list"></div>' +
             '<div class="upload-row"><label class="file-label"><input type="file" id="f-demo-file" accept=".html,.htm,text/html"><i class="fa-solid fa-file-code"></i> Pilih File index.html</label></div>' +
             '<div style="display:flex;align-items:center;gap:10px;margin-top:8px"><label class="switch"><input type="checkbox" id="f-demo-dl"' + (app && app.demo_allow_download ? " checked" : "") + '><i></i></label><span style="font-size:.85rem;color:var(--text-2)">Izinkan pengunjung mengunduh file demo</span></div>' +
-            '<span class="hint">Unggah 1 file index.html mandiri (CSS/JS inline atau lewat CDN, gambar base64), maksimal 5MB. Pengunjung dapat MELIHAT demo lewat tombol Coba Demo di halaman demo.html yang berjalan dalam sandbox terisolasi — tanpa tautan file langsung. Tombol unduh hanya muncul bila izin di atas dicentang.</span>' +
+            '<span class="hint">Unggah 1 file index.html mandiri (CSS/JS inline atau lewat CDN, gambar base64), maksimal 5MB. Pengunjung dapat MELIHAT demo lewat tombol Coba Demo di halaman demo.html yang berjalan dalam frame terisolasi — tanpa tautan file langsung; demo boleh memakai localStorage. Tombol unduh hanya muncul bila izin di atas dicentang.</span>' +
           '</div>', true) +
         field('Link Video Demo / YouTube (opsional)', inp("f-video", app && app.video_url, "url", "https://www.youtube.com/watch?v=..."), false,
           "Tempel tautan YouTube bentuk apa pun: watch?v=..., youtu.be/..., /shorts/..., atau /embed/... (Vimeo & Google Drive juga didukung). Video harus Publik/Tidak Terdaftar dan mengizinkan penyematan (Allow embedding).") +

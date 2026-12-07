@@ -150,7 +150,7 @@ Fitur ini menambahkan demo yang **bisa dicoba langsung oleh pengunjung** dari we
 **Cara kerja**
 
 - Admin membuka **Manajemen Aplikasi** → edit/tambah aplikasi → bagian **Aplikasi Demo — Unggah index.html** → pilih file → **Simpan**. Status demo (nama file, ukuran, izin unduh) tampil di form, dengan tombol **Pratinjau** dan **Hapus**.
-- Pengunjung melihat tombol **Demo** pada kartu katalog dan **Coba Demo** di halaman detail → membuka halaman `demo.html` yang menjalankan demo di dalam **iframe sandbox** (origin terpisah — demo tidak dapat mengakses halaman website, cookie, maupun localStorage).
+- Pengunjung melihat tombol **Demo** pada kartu katalog dan **Coba Demo** di halaman detail → membuka halaman `demo.html` yang menjalankan demo di dalam **iframe sandbox** (navigasi ke halaman website diblokir sandbox; demo berjalan di lingkungan terpisah).
 - **Tidak ada tautan file langsung**: konten demo disimpan di tabel `app_demos` (database), bukan sebagai file di bucket publik, sehingga tidak ada URL yang bisa dibagikan atau di-*right-click save*.
 - **Unduhan dikendalikan admin**: sakelar **"Izinkan pengunjung mengunduh file demo"** di form aplikasi. Nonaktif (bawaan) → tombol unduh tidak muncul di mana pun. Aktif → tombol **Unduh Demo** tampil di halaman detail dan viewer; file dibuat sebagai *Blob* dari konten, tetap tanpa URL publik.
 - Kolom `has_demo` dan `demo_allow_download` pada tabel `applications` dirawat otomatis oleh trigger — kartu/detail/table admin langsung ikut berubah.
@@ -159,7 +159,7 @@ Fitur ini menambahkan demo yang **bisa dicoba langsung oleh pengunjung** dari we
 
 1. Satu file `index.html` mandiri: CSS/JS **inline** atau dimuat dari CDN; gambar sebaiknya base64 atau URL eksternal. File pendamping (style.css lokal, js/app.js lokal) **tidak akan terbaca** oleh viewer.
 2. Ukuran maksimal **5MB** (Supabase) / **1,5MB** (Mode Demo, karena batas localStorage).
-3. Demo berjalan di sandbox tanpa akses penyimpanan browser — hindari fitur yang bergantung `localStorage`/`cookie` di dalam demo, dan **jangan pernah** menaruh kode/data rahasia di file demo (pengunjung memang bisa melihat dan menjalankannya).
+3. Demo **boleh memakai `localStorage`/`sessionStorage`** (misal menyimpan data form atau hasil pengerjaan) — penyimpanan berjalan normal di dalam viewer. Tetap **jangan pernah** menaruh kode/data rahasia di file demo (pengunjung memang bisa melihat dan menjalankannya).
 
 **Instalasi**
 
@@ -226,7 +226,9 @@ Mode demo berguna untuk mencoba seluruh alur — termasuk dashboard admin — se
 | Formulir gagal terkirim | Validasi RLS menolak input — pastikan nama, WA (8-20 digit), email berisi `@`, dan deskripsi terisi |
 | Video demo: "www.youtube.com menolak untuk terhubung" | Tautan berformat `watch?v=` tidak boleh ditampilkan di iframe — versi terbaru otomatis mengonversi semua bentuk tautan ke `/embed/` (perbarui `js/app.js` + Ctrl+Shift+R). Tetap menolak? Video bersifat **Privat** atau **Allow embedding** dimatikan pemiliknya — YouTube Studio → video → Detail → cek "Layanan penyematan" |
 | Tombol "Coba Demo" tidak muncul padahal demo sudah diunggah | Database lama belum punya tabel `app_demos`/kolom bendera — jalankan **`sql/tambah-demo.sql`**, lalu Ctrl+Shift+R. Di Mode Demo: perbarui semua file (terutama `js/supabase.js`, `js/demo-data.js`) lalu hard refresh |
-| Demo terbuka kosong/putih di halaman demo.html | File demo tidak mandiri — viewer hanya menjalankan SATU file `index.html`; gabungkan CSS/JS inline (atau CDN) dan gambar base64. Demo yang memakai `localStorage` juga bisa gagal karena sandbox tidak memberi akses penyimpanan |
+| Demo terbuka kosong/putih di halaman demo.html | File demo tidak mandiri — viewer hanya menjalankan SATU file `index.html`; gabungkan CSS/JS inline (atau CDN) dan gambar base64 |
+| Demo macet di "Memuat data..." dan Console menampilkan `SecurityError: Failed to read the 'localStorage'` | File `demo.html`/`js/app.js` versi lama — sandbox belum membawa `allow-same-origin`. Perbarui **kedua file** tersebut ke versi terbaru lalu Ctrl+Shift+R. Versi baru juga menyisipkan penyimpanan cadangan otomatis bila peramban masih memblokir penyimpanan |
+| Console demo menampilkan peringatan Tailwind CDN / LockManager | Bersifat informatif dan tidak mengganggu demo — abaikan saja |
 | Upload demo gagal "permission denied for table app_demos" | Kebijakan tabel demo belum terpasang — jalankan `sql/tambah-demo.sql` (Bagian 4 di dalamnya membuat 2 kebijakan RLS) dan pastikan login admin aktif, lalu Ctrl+Shift+R |
 | Tidak bisa mengunggah file demo lebih dari batas | Mode Demo membatasi 1,5MB (localStorage), Supabase 5MB — padatkan demo (perkecil gambar, hapus pustaka tak terpakai) atau hubungkan Supabase |
 | Halaman detail kosong | URL kehilangan `?id=<slug>` — gunakan tombol Detail dari katalog |

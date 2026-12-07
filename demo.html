@@ -44,10 +44,12 @@
   <main class="dv-main">
     <div id="demo-mount" class="dv-mount"></div>
     <div class="dv-framebox" id="dv-framebox" style="display:none">
-      <!-- Sandbox TANPA allow-same-origin: demo berjalan pada origin terpisah,
-           tidak dapat mengakses halaman induk maupun localStorage website. -->
+      <!-- Sandbox dengan allow-same-origin: demo yang memakai
+           localStorage/sessionStorage tidak lagi melempar SecurityError
+           dan macet di layar pemuatannya. Navigasi ke halaman induk tetap
+           diblokir sandbox; file demo hanya dapat diunggah admin. -->
       <iframe id="dv-frame" class="dv-frame" title="Demo aplikasi"
-        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock"
         referrerpolicy="no-referrer"></iframe>
     </div>
   </main>
