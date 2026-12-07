@@ -392,7 +392,8 @@
     emptyStateHTML: emptyStateHTML, toast: toast, confirmModal: confirmModal,
     applyGlobalUI: applyGlobalUI, initNavbar: initNavbar, initReveal: initReveal, initCountUp: initCountUp,
     initFaqAccordion: initFaqAccordion, renderFaqList: renderFaqList, applySEO: applySEO, state: state,
-    applyTheme: applyTheme, applyIdentity: applyIdentity, hexToRgb: hexToRgb, mixColor: mix
+    applyTheme: applyTheme, applyIdentity: applyIdentity, hexToRgb: hexToRgb, mixColor: mix,
+    embedVideoUrl: embedVideoUrl
   };
 })();
 
@@ -403,6 +404,9 @@
   var CFG = window.APLIKASIKU_CONFIG || {};
   var MODE = window.APLIKASIKU_MODE || "demo";
   var DB = window.DB, state = UI.state;
+  /* embedVideoUrl didefinisikan di IIFE pertama (komponen inti);
+     di sini cukup dialias agar bisa dipanggil langsung oleh halaman detail. */
+  var embedVideoUrl = UI.embedVideoUrl;
 
   /* ---------- HOME ---------- */
   function initHome() {
