@@ -8,7 +8,8 @@
 --
 -- Versi 2: is_admin() dibuat SETELAH tabel admins (fungsi SQL divalidasi
 -- PostgreSQL saat pembuatan — bila tabel belum ada muncul error 42P01),
--- dan semua policy di-drop dulu sehingga file AMAN DIJALANKAN ULANG.
+-- dan semua policy di-drop dulu (dengan ON tabel) sehingga file AMAN
+-- DIJALANKAN ULANG.
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------

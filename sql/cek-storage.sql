@@ -5,7 +5,7 @@
 -- CARA PAKAI: Supabase Dashboard -> SQL Editor -> New query ->
 -- salin SELURUH isi file ini -> Run -> baca hasil tiap blok.
 --
--- Semua perintah pada bagian 1-5 hanya MEMBACA (tidak mengubah apa pun).
+-- Semua perintah pada bagian 1-6 hanya MEMBACA (tidak mengubah apa pun).
 -- Bagian "PERBAIKAN OPSIONAL" di bawah sengaja diberi tanda komentar;
 -- lepaskan tanda -- pada baris yang dibutuhkan lalu Run lagi.
 -- ============================================================================
@@ -56,6 +56,22 @@ where bucket_id = 'media'
 order by created_at desc
 limit 10;
 
+-- ---------------------------------------------------------------------------
+-- 6) USER AUTH vs TABEL ADMINS — untuk masalah "tidak bisa login".
+--    Setiap baris menampilkan email, apakah email sudah dikonfirmasi
+--    (email_confirmed_at tidak boleh NULL), dan apakah sudah dicatat
+--    di tabel admins (is_admin = true WAJIB untuk bisa login dashboard).
+--    Kolom "di_tabel_admins = false" -> jalankan PERBAIKAN D di bawah.
+--    Kolom "email_confirmed_at = NULL" -> jalankan PERBAIKAN E di bawah
+--    (atau confirm user lewat Authentication > Users).
+-- ---------------------------------------------------------------------------
+select u.id, u.email, u.email_confirmed_at,
+       (a.user_id is not null) as di_tabel_admins,
+       u.created_at as user_dibuat
+from auth.users u
+left join public.admins a on a.user_id = u.id
+order by u.created_at;
+
 -- ============================================================================
 -- PERBAIKAN OPSIONAL — jalankan HANYA bagian yang diperlukan.
 -- Lepaskan tanda -- di depan baris, lalu Run.
@@ -85,3 +101,20 @@ limit 10;
 -- insert into public.admins (user_id)
 -- select id from auth.users where email = 'email-anda@contoh.com'
 -- on conflict (user_id) do nothing;
+
+-- D. TABEL ADMINS KOSONG padahal user sudah dibuat (blok 6 menampilkan
+--    di_tabel_admins = false)? Ini terjadi bila user dibuat SEBELUM skema
+--    SQL dijalankan, sehingga trigger otomatis tidak sempat mencatatnya.
+--    Jalankan sekali untuk mencatat SEMUA user Auth yang ada:
+-- insert into public.admins (user_id)
+-- select id from auth.users
+-- where not exists (select 1 from public.admins)
+-- on conflict (user_id) do nothing;
+
+-- E. EMAIL BELUM DIKONFIRMASI (blok 6 menampilkan email_confirmed_at = NULL,
+--    login ditolak "Email not confirmed")? Konfirmasi paksa lewat SQL:
+-- update auth.users
+-- set email_confirmed_at = now(), updated_at = now()
+-- where email = 'email-anda@contoh.com';
+--    Alternatif permanen: Authentication -> Sign In -> Providers -> Email
+--    -> matikan toggle "Confirm email" (lalu buat ulang user).

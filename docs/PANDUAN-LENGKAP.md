@@ -66,26 +66,33 @@ Verifikasi: **Storage** di sidebar → harus ada bucket `media`.
 
 Cara pakai: di dashboard admin → tambah/edit aplikasi → **Pilih Gambar** pada kolom thumbnail/screenshot. File terunggah ke `media/thumbnails/...` atau `media/screenshots/...` dan URL-nya otomatis terisi. URL gambar eksternal juga tetap didukung (kolom URL dapat diisi manual).
 
-Format gambar yang didukung: **PNG dan JPEG** (file `.png`, `.jpg`, `.jpeg`). Ukuran maksimal 5MB per gambar pada mode Supabase. Untuk mengedit gambar yang sudah ada: buka aplikasi lewat tombol **Edit**, klik tombol **Hapus gambar** (ikon tempat sampah di samping pratinjau) untuk mengosongkan, atau langsung pilih gambar baru — URL dan pratinjau otomatis diperbarui.
-
 Batas ukuran upload default Supabase adalah 50MB per file; kompres gambar ke ~200-500KB agar website tetap cepat.
 
 ## 5. Login Admin (Supabase Auth)
 
 1. Pastikan SQL (Bagian 2) sudah dijalankan dan `config.js` sudah diisi.
+   **Urutan penting: skema SQL harus sudah berhasil di-Run SEBELUM membuat user** — trigger `handle_new_user` baru ada setelah skema terpasang, sehingga user yang dibuat sebelumnya tidak otomatis tercatat di tabel `admins`.
 2. Buat akun admin **pertama**:
    - Dashboard Supabase → **Authentication** → **Users** → **Add user** → **Create new user**.
-   - Isi email + password, aktifkan **Auto Confirm User**.
-3. User pertama **otomatis menjadi admin** melalui trigger `handle_new_user` (masuk ke tabel `admins`). Bila perlu admin tambahan, login dulu dengan admin pertama, lalu jalankan di SQL Editor:
+   - Isi email + password, dan pastikan **Auto Confirm User** dicentang. Bila tidak dicentang, email harus dikonfirmasi dulu — login akan ditolak dengan pesan *"Email not confirmed"*.
+3. User pertama **otomatis menjadi admin** melalui trigger `handle_new_user` (masuk ke tabel `admins`). **Jika user dibuat sebelum skema dijalankan**, trigger tidak sempat mencatatnya — jalankan sekali di SQL Editor untuk mencatat semua user yang ada:
+   ```sql
+   insert into public.admins (user_id)
+   select id from auth.users
+   where not exists (select 1 from public.admins)
+   on conflict (user_id) do nothing;
+   ```
+   Bila perlu admin tambahan setelahnya, login dulu dengan admin pertama, lalu jalankan:
    ```sql
    insert into public.admins (user_id)
    values ('<UUID user baru dari Authentication > Users>');
    ```
-4. Buka `login.html` di website → masukkan email & password → Anda diarahkan ke `admin.html`.
+4. Buka `login.html` di website → masukkan email & password → Anda diarahkan ke `admin.html`. Bila login gagal, pesan di layar kini menjelaskan penyebab persisnya (email belum dikonfirmasi / password salah / belum tercatat di `admins`) beserta langkah perbaikannya; diagnosa lengkap ada di `sql/cek-storage.sql` blok 6.
 5. Lupa password? Klik **"Lupa password?"** di halaman login (email reset dikirim Supabase; atur redirect di Authentication → URL Configuration bila perlu).
 6. Logout ada di sidebar admin. Mengakses `admin.html` tanpa login akan dialihkan ke `login.html`.
 
 > **Admin = tabel `admins`.** Akun Supabase yang tidak tercatat di tabel ini tidak dapat masuk dashboard (login akan ditolak oleh pengecekan `is_admin()`).
+> **Email = harus terkonfirmasi.** User dengan `email_confirmed_at` kosong selalu ditolak Supabase, meski sudah menjadi admin.
 
 ## 6. Deploy ke GitHub & Vercel
 
@@ -154,7 +161,7 @@ Website berjalan dalam **Mode Demo** bila `SUPABASE_URL`/`SUPABASE_ANON_KEY` di 
 
 - Seluruh halaman dan CRUD berfungsi memakai **data contoh** yang tersimpan di `localStorage` browser.
 - Login admin demo: `admin@aplikasiku.nd` / `demo1234` (tercantum di halaman login).
-- Upload gambar (PNG/JPEG) otomatis dikompres di browser (sisi terpanjang maks 1280px) agar muat di localStorage.
+- Upload gambar dibatasi 400KB dan tersimpan sementara di browser.
 - Data demo **tidak** terlihat oleh orang lain dan tidak menghubungi server apa pun.
 - Begitu Supabase diisi, mode demo otomatis nonaktif (badge "Mode Demo" hilang).
 
@@ -177,11 +184,14 @@ Mode demo berguna untuk mencoba seluruh alur — termasuk dashboard admin — se
 |---|---|
 | Badge "Mode Demo" masih tampil | `config.js` belum terisi/tersimpan; cek tanda kutip dan koma pada URL & key |
 | ERROR `42P01: relation "public.admins" does not exist` saat menjalankan skema | Versi skema lama mendefinisikan fungsi `is_admin()` sebelum tabel `admins` dibuat — gunakan `sql/supabase-schema.sql` versi terbaru (fungsi didefinisikan setelah tabel), jalankan ulang SELURUH file dari database yang masih kosong |
-| Upload gambar gagal di panel admin | Pastikan format PNG/JPEG (maks 5MB mode Supabase). Bila tetap gagal, ikuti diagnosis bertahap dengan `sql/cek-storage.sql` (cek bucket, kebijakan, daftar admin, user login) — lihat juga baris di bawah ini |
+| Klik "Pilih Gambar" tapi tidak terjadi apa-apa | Versi `js/admin.js` lama — perbarui ke versi terbaru (bug `setBusy(null)` membuat proses upload berhenti sebelum dimulai) |
 | Upload logo gagal di mode Supabase | Bucket `media` belum dibuat/publik — lihat Bagian 4, atau gunakan *Uji Koneksi* di tab Koneksi Supabase |
 | Warna/logo tidak berubah di halaman publik | Tekan Ctrl+Shift+R (hard refresh) — pengaturan dimuat asinkron; pastikan tombol Simpan pada tab terkait sudah diklik |
 | Katalog kosong setelah connect | SQL belum dijalankan, atau seed tertimpa — cek Table Editor `applications` |
 | Login ditolak "bukan admin" | User belum tercatat di tabel `admins` — lihat Bagian 5 langkah 3 |
+| Login gagal: "Email belum dikonfirmasi / Email not confirmed" | User dibuat tanpa **Auto Confirm User** — Authentication → Users → klik titik tiga pada user → **Confirm user**; atau matikan **Confirm email** di Authentication → Sign In → Providers → Email |
+| Login ditolak "belum tercatat di tabel admins" padahal user sudah dibuat | User dibuat **sebelum** skema SQL dijalankan sehingga trigger tidak mencatatnya — jalankan SQL *backfill* pada Bagian 5 langkah 3, atau `sql/cek-storage.sql` Perbaikan D; cek status lengkap di blok 6 file yang sama |
+| Halaman admin putih / tidak mereaksi setelah login | Cache JS lama — tekan **Ctrl+Shift+R**; pastikan `js/admin.js` dan `js/supabase.js` versi terbaru sudah diunggah ke hosting |
 | Upload gagal di mode Supabase | Cek kebijakan storage pada SQL (Bagian 12 skema) dan pastikan login admin aktif |
 | Formulir gagal terkirim | Validasi RLS menolak input — pastikan nama, WA (8-20 digit), email berisi `@`, dan deskripsi terisi |
 | Halaman detail kosong | URL kehilangan `?id=<slug>` — gunakan tombol Detail dari katalog |
