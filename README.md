@@ -22,6 +22,7 @@ Website katalog, showcase, dan pemasaran aplikasi digital untuk bisnis, lembaga,
 | Admin | Login Supabase Auth; dashboard statistik; CRUD aplikasi (upload thumbnail/screenshot ke Storage), kategori, prospek (status + follow-up), konten (hero/CTA/testimoni/FAQ), artikel; **Modul Pengaturan lengkap**: upload logo/favicon/OG image ke Storage, nama & tagline, 6 preset + kustom warna tema (CSS variables, langsung terlihat), gaya navbar, **koneksi Supabase dari panel** (uji koneksi + override per-browser), kontak & media sosial (termasuk LinkedIn), SEO & statistik |
 | SEO | Meta title/description, Open Graph, sitemap.xml, robots.txt, JSON-LD, URL slug, alt text |
 | Keamanan | RLS di semua tabel, hanya anon key di frontend, validasi input, pesan error aman |
+| **Responsif (v1.3)** | Tampilan rapi & elegan di semua perangkat — komputer, laptop, tablet, HP — lewat breakpoint bertahap (1200/1024/820/680/480/380px), viewer demo menyesuaikan tinggi layar (`100dvh`), mencegah zoom iOS saat input, dukungan layar landscape pendek & `prefers-reduced-motion`, tabel admin bisa digeser samping, nol scroll horizontal di 10 halaman pada layar 390px |
 
 ## Struktur Folder
 
@@ -52,7 +53,8 @@ aplikasiku-nd/
 │   ├── perbaikan-policy.sql # Perbaikan kebijakan RLS (aman diulang, laporan OK/GAGAL)
 │   └── cek-storage.sql      # Diagnostik bucket/policy/admin + alat perbaikan
 ├── docs/
-│   └── PANDUAN-LENGKAP.md   # Panduan Supabase, deploy, admin, pengelolaan
+│   ├── PANDUAN-LENGKAP.md   # Panduan Supabase, deploy, admin, pengelolaan
+│   └── ALUR-UPDATE.md       # Alur update rutin: data via panel, kode via GitHub, checklist verifikasi
 ├── assets/img/           # Logo, favicon, og-image, thumbnail & screenshot contoh
 ├── robots.txt
 ├── sitemap.xml

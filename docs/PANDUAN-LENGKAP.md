@@ -183,6 +183,13 @@ Fitur ini menambahkan demo yang **bisa dicoba langsung oleh pengunjung** dari we
 - **Statistik beranda**: angka *Total Pengguna* dan *Proyek Selesai* diatur di **Pengaturan Website** tab *SEO & Statistik*; angka *Total Aplikasi* dan *Total Kategori* dihitung otomatis dari katalog.
 - **SEO**: *SEO Title* dan *Meta Description* di **Pengaturan Website** tab *SEO & Statistik* dipakai sebagai judul/deskripsi situs. Untuk hasil maksimal di Google, lengkapi deskripsi tiap aplikasi dan rutin terbitkan artikel.
 
+**Update sampai ke publik — dua jalur**
+
+1. **Perubahan kode/tampilan** (CSS, JS, halaman HTML): unggah berkas baru ke repo GitHub → GitHub Pages membangun ulang otomatis ±1–2 menit → **semua orang yang membuka link yang sama melihat versi baru tanpa melakukan apa pun**. Supaya perubahan langsung menggantikan cache browser pengunjung (tidak menunggu ±10 menit cache GitHub Pages), naikkan angka versi aset pada file HTML yang terkait: `css/style.css?v=1.3` → `?v=1.4` (pola sama untuk `js/*.js`).
+2. **Perubahan data lewat panel admin** (tambah/edit aplikasi, konten, prospek, artikel): tersimpan di database Supabase sebagai satu sumber tunggal. Selama `js/config.js` berisi `SUPABASE_URL` + `SUPABASE_ANON_KEY`, **setiap pengunjung otomatis terhubung ke database yang sama begitu membuka link — tanpa mengatur, tanpa login, tanpa punya akun Supabase sendiri**. Perubahan admin langsung terlihat oleh publik saat halaman dibuka/di-refresh.
+   - Pengunjung **tidak perlu** mengatur koneksi apa pun — koneksi dipasang SEKALI oleh pemilik situs di `js/config.js`.
+   - Tanpa Supabase sama sekali (Mode Demo), data panel admin hanya ada di browser admin — situs statis GitHub Pages tidak punya penyimpanan bersama, jadi tidak ada cara data tersebut tampil untuk publik. Alternatifnya: tulis datanya langsung ke berkas (misal `js/demo-data.js`) lalu push ke GitHub.
+
 ## 10. Mode Demo
 
 Website berjalan dalam **Mode Demo** bila `SUPABASE_URL`/`SUPABASE_ANON_KEY` di `js/config.js` masih kosong.
@@ -232,3 +239,5 @@ Mode demo berguna untuk mencoba seluruh alur — termasuk dashboard admin — se
 | Upload demo gagal "permission denied for table app_demos" | Kebijakan tabel demo belum terpasang — jalankan `sql/tambah-demo.sql` (Bagian 4 di dalamnya membuat 2 kebijakan RLS) dan pastikan login admin aktif, lalu Ctrl+Shift+R |
 | Tidak bisa mengunggah file demo lebih dari batas | Mode Demo membatasi 1,5MB (localStorage), Supabase 5MB — padatkan demo (perkecil gambar, hapus pustaka tak terpakai) atau hubungkan Supabase |
 | Halaman detail kosong | URL kehilangan `?id=<slug>` — gunakan tombol Detail dari katalog |
+| Data yang diinput admin di laptop tidak muncul di HP/perangkat lain | Koneksi lewat panel admin (tab Koneksi Supabase) tersimpan **hanya di browser itu** (localStorage per perangkat) — perangkat lain masih berjalan Mode Demo dengan data contoh sendiri. Solusi permanen: isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY` di **`js/config.js`**, upload ulang file itu, semua perangkat otomatis terhubung ke database yang sama (Ctrl+Shift+R bila perlu). Catatan: aplikasi yang ditambahkan **sebelum** Supabase terhubung hanya ada di localStorage laptop — input ulang setelah koneksi aktif |
+| File sudah di-push ke GitHub tapi tampilan belum berubah di browser | GitHub Pages membangun ulang ±1–2 menit dan cache browser menyimpan aset ±10 menit — tunggu lalu Ctrl+Shift+R. Agar instan untuk semua pengunjung, naikkan versi aset di file HTML terkait (`?v=1.3` → `?v=1.4`) |
