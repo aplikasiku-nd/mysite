@@ -34,13 +34,13 @@ window.APLIKASIKU_CONFIG = {
 
   /* Domain final untuk SEO (canonical, sitemap, Open Graph).
      Contoh: "https://www.aplikasiku.nd" — biarkan kosong saat masih lokal. */
-  SITE_URL: "https://www.aplikasikund.com/",
+  SITE_URL: "https://aplikasikund.com/",
 
   /* --- Cloudflare Turnstile (anti-spam formulir kontak, opsional) ---
      Sitekey PUBLIK dari dashboard Cloudflare Turnstile.
      Kosongkan bila belum diatur — formulir tetap berjalan tanpa verifikasi.
      (Secret key TIDAK di sini; secret dipakai hanya di server/Edge Function.) */
-  TURNSTILE_SITE_KEY: "",
+  TURNSTILE_SITE_KEY: "0x4AAAAAAGtgRbpeQRs1Oy1x",
 
   /* Akun demo untuk Mode Demo (preview tanpa Supabase). */
   DEMO_ADMIN_EMAIL: "admin@aplikasiku.nd",
