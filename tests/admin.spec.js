@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — tests/admin.spec.js (v1.5)
+   APLIKASIKU.ND — tests/admin.spec.js (v1.6)
    Uji alur admin pada Mode Demo — menutup regresi lama
    "edit aplikasi tidak tersimpan":
      login demo -> edit aplikasi -> simpan -> perubahan tampil

@@ -436,14 +436,49 @@
       return sb.rpc("increment_app_view", { p_app_id: id }).then(function (r) { if (r.error) console.warn(r.error); });
     },
     createInquiry: function (data) {
+      var token = data.turnstile_token || "";
       var row = {
         full_name: data.full_name, organization: data.organization, whatsapp: data.whatsapp, email: data.email,
         application_id: data.application_id || null, inquiry_type: data.inquiry_type || "Konsultasi",
         description: data.description, desired_features: data.desired_features || "",
         budget: data.budget || "", target_date: data.target_date || null, status: "Baru"
       };
-      return sb.from("inquiries").insert(row).select().single().then(function (r) {
-        if (r.error) throw r.error; return r.data;
+      function insertLangsung() {
+        return sb.from("inquiries").insert(row).select().single().then(function (r) {
+          if (r.error) throw r.error; return r.data;
+        });
+      }
+      /* Jalur utama: Edge Function `inquiry-notify` (mode submit) —
+         verifikasi token Turnstile DI SERVER, insert service role, lalu
+         email notifikasi menyusul otomatis via trigger database.
+         Jalur cadangan (masa transisi): insert anon langsung, dipakai
+         HANYA bila fungsi belum di-deploy (404) atau gagal jaringan —
+         kegagalan validasi/verifikasi (4xx dari fungsi) TIDAK di-fallback
+         agar proteksi anti-spam tidak bisa dilewati. */
+      var url = String((sb && sb.supabaseUrl) || CFG.SUPABASE_URL || "")
+        .replace(/\/+$/, "") + "/functions/v1/inquiry-notify";
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": CFG.SUPABASE_ANON_KEY || "" },
+        body: JSON.stringify({
+          mode: "submit",
+          data: Object.assign({}, row, { website: data.website || "" }),
+          turnstile_token: token
+        })
+      }).then(function (res) {
+        if (res.status === 404) throw { fnTidakAda: true };
+        if (!res.ok) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            throw new Error(j.error || "HTTP " + res.status);
+          });
+        }
+        return res.json();
+      }).catch(function (err) {
+        if ((err && err.fnTidakAda) || err instanceof TypeError) {
+          console.warn("inquiry-notify belum tersedia — memakai insert anon langsung (masa transisi).");
+          return insertLangsung();
+        }
+        throw err;
       });
     },
     getInquiries: function () {

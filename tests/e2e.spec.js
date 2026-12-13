@@ -1,7 +1,8 @@
 /* ============================================================
    APLIKASIKU.ND — tests/e2e.spec.js (standar QA-001)
-   Lima uji minimum yang menutup regresi yang pernah terjadi:
-   beranda, katalog, klik ke detail, halaman privasi, file 404.
+   Tujuh uji minimum yang menutup regresi yang pernah terjadi:
+   beranda, katalog, klik ke detail, halaman privasi, file 404,
+   kotak persetujuan kontak, pengiriman formulir kontak.
    Berjalan tanpa Supabase (Mode Demo — data dari demo-data.js).
    ============================================================ */
 const { test, expect } = require("@playwright/test");
@@ -44,5 +45,16 @@ test.describe("APLIKASIKU.ND — uji inti", () => {
     await page.goto("/kontak.html");
     await expect(page.locator("#f-consent")).toBeVisible();
     await expect(page.locator('a[href="kebijakan-privasi.html"]').first()).toBeVisible();
+  });
+
+  test("formulir kontak dapat dikirim pada Mode Demo (v1.6)", async ({ page }) => {
+    await page.goto("/kontak.html");
+    await page.fill("#f-nama", "Uji Otomatis");
+    await page.fill("#f-wa", "081234567890");
+    await page.fill("#f-email", "uji.otomatis@example.com");
+    await page.fill("#f-deskripsi", "Saya membutuhkan aplikasi kasir untuk toko retail saya.");
+    await page.check("#f-consent");
+    await page.click('#inq-form button[type="submit"]');
+    await expect(page.locator("#inq-success")).toBeVisible({ timeout: 15000 });
   });
 });

@@ -1,7 +1,8 @@
 /* ============================================================
-   APLIKASIKU.ND — js/page-kontak.js (v1.5)
+   APLIKASIKU.ND — js/page-kontak.js (v1.6)
    Logika halaman kontak: pilihan jenis aplikasi, konteks pemesanan,
-   validasi + pengiriman formulir (dengan persetujuan PDP), FAQ.
+   validasi + pengiriman formulir (persetujuan PDP + anti-spam:
+   honeypot & Cloudflare Turnstile), FAQ.
    ============================================================ */
 
 (function () {
@@ -11,8 +12,38 @@
   var UI = APND.ui;
   var DB = window.DB;
   var state = APND.state;
+  var CFG = window.APLIKASIKU_CONFIG || {};
+  var TS_KEY = CFG.TURNSTILE_SITE_KEY || "";
+
+  /* ---------- Turnstile (opsional) ----------
+     Widget hanya dimuat bila TURNSTILE_SITE_KEY di config.js terisi,
+     sehingga situs tanpa Turnstile tetap bersih tanpa error console. */
+  function initTurnstile() {
+    if (!TS_KEY) return;
+    var wrap = document.getElementById("ts-wrap");
+    if (!wrap) return;
+    wrap.style.display = "block";
+    var s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true; s.defer = true;
+    s.onload = function () {
+      if (window.turnstile && !window.__tsRendered) {
+        window.__tsRendered = true;
+        window.turnstile.render("#ts-widget", { sitekey: TS_KEY, theme: "light" });
+      }
+    };
+    document.head.appendChild(s);
+  }
+  function tsToken() {
+    try { return (window.turnstile && window.turnstile.getResponse()) || ""; }
+    catch (e) { return ""; }
+  }
+  function tsReset() {
+    try { if (window.turnstile) window.turnstile.reset(); } catch (e) { /* abaikan */ }
+  }
 
   function initKontak() {
+    initTurnstile();
     var form = document.getElementById("inq-form");
     var sel = document.getElementById("f-jenis");
     var faqMount = document.getElementById("faq-list");
@@ -51,13 +82,25 @@
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
+      /* --- Anti-spam 1: honeypot — bot yang mengisi kolom tersembunyi
+         "website" dianggap spam: tampilkan sukses palsu TANPA menyimpan. --- */
+      var hp = document.getElementById("f-website");
+      if (hp && hp.value) {
+        form.style.display = "none";
+        document.getElementById("inq-success").style.display = "block";
+        return;
+      }
       var v = function (id) { return document.getElementById(id).value.trim(); };
       var data = {
         full_name: v("f-nama"), organization: v("f-lembaga"), whatsapp: v("f-wa").replace(/\D/g, ""),
         email: v("f-email"), description: v("f-deskripsi"), desired_features: v("f-fitur"),
         budget: v("f-budget"), target_date: v("f-target") || null,
         application_id: v("f-application-id") || null,
-        inquiry_type: sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "Konsultasi"
+        inquiry_type: sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "Konsultasi",
+        /* Anti-spam: token Turnstile (dicek ulang DI SERVER oleh Edge
+           Function) + nilai honeypot (selalu kosong bagi manusia). */
+        turnstile_token: tsToken(),
+        website: v("f-website")
       };
       if (!data.full_name || data.full_name.length < 3) return UI.toast("error", "Nama belum lengkap", "Isi nama lengkap minimal 3 karakter.");
       if (data.whatsapp.length < 9 || data.whatsapp.length > 16) return UI.toast("error", "Nomor WhatsApp tidak valid", "Gunakan format 08xx atau 628xx.");
@@ -67,6 +110,11 @@
          sehingga wajib divalidasi manual di sini. */
       var consent = document.getElementById("f-consent");
       if (consent && !consent.checked) return UI.toast("error", "Persetujuan diperlukan", "Centang kotak persetujuan Kebijakan Privasi sebelum mengirim.");
+      /* --- Anti-spam 2: Cloudflare Turnstile (bila dikonfigurasi) --- */
+      if (TS_KEY && !tsToken()) {
+        return UI.toast("error", "Verifikasi keamanan belum selesai",
+          "Tunggu kotak verifikasi Cloudflare selesai, lalu kirim lagi.");
+      }
       var btn = form.querySelector('button[type="submit"]');
       btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...';
       DB.createInquiry(data).then(function () {
@@ -82,9 +130,11 @@
         document.getElementById("inq-success").style.display = "block";
         UI.toast("success", "Permintaan terkirim", "Tim kami akan menghubungi Anda segera. Data tersimpan di dashboard admin.");
         form.reset();
+        tsReset();
         btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim Permintaan';
       }).catch(function (err) {
         UI.toast("error", "Gagal mengirim", String(err.message || err));
+        tsReset();
         btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim Permintaan';
       });
     });

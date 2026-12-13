@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/page-demo.js (v1.5)
+   APLIKASIKU.ND — js/page-demo.js (v1.6)
    Viewer demo (halaman demo.html): menjalankan file index.html
    demo di dalam iframe sandbox. Konten diambil dari tabel
    app_demos — tidak ada tautan file langsung; tombol unduh hanya

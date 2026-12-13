@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/main.js (v1.5)
+   APLIKASIKU.ND — js/main.js (v1.6)
    Bootstrap halaman publik (dipanggil TERAKHIR setelah core.js
    dan modul halaman):
      1. Registrasi service worker (PWA)

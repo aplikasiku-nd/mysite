@@ -24,6 +24,9 @@ Website katalog, showcase, dan pemasaran aplikasi digital untuk bisnis, lembaga,
 | Keamanan | RLS di semua tabel, hanya anon key di frontend, validasi input, pesan error aman |
 | **Responsif (v1.3)** | Tampilan rapi & elegan di semua perangkat — komputer, laptop, tablet, HP — lewat breakpoint bertahap (1200/1024/820/680/480/380px), viewer demo menyesuaikan tinggi layar (`100dvh`), mencegah zoom iOS saat input, dukungan layar landscape pendek & `prefers-reduced-motion`, tabel admin bisa digeser samping, nol scroll horizontal di 10 halaman pada layar 390px |
 | **PWA (v1.4)** | `manifest.webmanifest` + ikon 192/512/maskable, service worker (`sw.js`) dengan cache statis & halaman offline — situs dapat **dipasang di layar utama HP** dan tetap terbuka saat koneksi putus |
+| **Notifikasi Email (v1.6)** | Edge Function `inquiry-notify` (Supabase + Resend): setiap permintaan konsultasi baru langsung masuk email admin — dipicu trigger database, tidak bisa dilewati. Setup: `docs/PANDUAN-LENGKAP.md` Bagian 13 |
+| **Anti-Spam (v1.6)** | Formulir kontak TIGA lapis: honeypot (klien + server) + Cloudflare Turnstile (sitekey di `config.js`) + verifikasi token DI SERVER via Edge Function (siteverify) — tanpa sitekey formulir tetap berjalan normal |
+| **Arsitektur Domain (v1.6)** | `aplikasikund.com` = domain utama katalog APLIKASIKU.ND; tiap aplikasi produk menjadi subdomain (`nama-aplikasi.aplikasikund.com`) — panduan: `docs/PANDUAN-LENGKAP.md` Bagian 14 |
 | **Kepatuhan (v1.4)** | Kebijakan Privasi (UU PDP 27/2022) + kotak persetujuan formulir, halaman 404, `_headers` Cloudflare (keamanan + cache), LICENSE, CI GitHub Actions (cek sintaks + uji browser Playwright), skrip backup mingguan + dokumen DR (`docs/DR-BCP.md`), retensi data 24 bulan (`sql/retensi-data.sql`) |
 
 ## Struktur Folder
@@ -70,12 +73,15 @@ aplikasiku-nd/
 │   ├── tambah-demo.sql      # Upgrade database lama: tabel app_demos (fitur demo)
 │   ├── perbaikan-policy.sql # Perbaikan kebijakan RLS (aman diulang, laporan OK/GAGAL)
 │   ├── cek-storage.sql      # Diagnostik bucket/policy/admin + alat perbaikan
-│   └── retensi-data.sql     # Penghapusan inquiries > 24 bulan (Kebijakan Privasi)
+│   ├── retensi-data.sql     # Penghapusan inquiries > 24 bulan (Kebijakan Privasi)
+│   ├── perbaikan-inquiry.sql # Pasang ulang policy INSERT inquiries (v1.6, SEGERA)
+│   ├── opsional-kunci-inquiry.sql # Tutup jalur insert anon setelah Edge Function terbukti (v1.6)
+│   └── webhook-inquiry.sql  # Trigger DB -> Edge Function notifikasi email (v1.6.2, via pg_net)
 ├── tools/
 │   └── backup-supabase.sh   # Ekspor CSV tabel Supabase (backup mingguan)
 ├── tests/
-│   ├── e2e.spec.js          # Uji browser Playwright (6 skenario inti)
-│   └── admin.spec.js        # Uji admin demo: edit tersimpan + validator (v1.5)
+│   ├── e2e.spec.js          # Uji browser Playwright (7 skenario inti)
+│   └── admin.spec.js        # Uji admin demo: edit tersimpan + validator (v1.6)
 ├── .github/workflows/ci.yml # CI: node --check + uji browser tiap push
 ├── manifest.webmanifest     # Metadata PWA (nama, ikon, warna tema)
 ├── sw.js                    # Service worker (cache offline, versi ikut CHANGELOG)
@@ -88,6 +94,9 @@ aplikasiku-nd/
 │   ├── PANDUAN-LENGKAP.md   # Panduan Supabase, deploy, admin, pengelolaan
 │   ├── ALUR-UPDATE.md       # Alur update rutin: data via panel, kode via GitHub, checklist verifikasi
 │   └── DR-BCP.md            # Backup & Disaster Recovery (jadwal, restore, log uji)
+├── supabase/
+│   └── functions/
+│       └── inquiry-notify/  # Edge Function notifikasi email inquiry (Deno + Resend, v1.6)
 ├── assets/img/           # Logo, favicon, og-image, ikon PWA, thumbnail & screenshot contoh
 ├── robots.txt
 ├── sitemap.xml
@@ -131,7 +140,7 @@ Uji otomatis berjalan di CI pada setiap push. Menjalankan di komputer sendiri:
 ```bash
 npm install
 npx playwright install chromium
-npx playwright test        # 6 uji: beranda, katalog, detail, privasi, 404, persetujuan
+npx playwright test        # 7 uji: beranda, katalog, detail, privasi, 404, persetujuan, kirim kontak
 npm run lint               # node --check semua file JS
 ```
 

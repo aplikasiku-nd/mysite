@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/page-home.js (v1.5)
+   APLIKASIKU.ND — js/page-home.js (v1.6)
    Logika halaman beranda: hero, unggulan, testimoni, statistik.
    Modul klasik dengan namespace eksplisit window.APND.
    ============================================================ */

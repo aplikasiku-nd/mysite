@@ -1,7 +1,9 @@
 # robots.txt — Aplikasiku.nd
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /login
 Disallow: /admin.html
 Disallow: /login.html
 
-Sitemap: https://www.aplikasiku.nd/sitemap.xml
+Sitemap: https://aplikasikund.com/sitemap.xml

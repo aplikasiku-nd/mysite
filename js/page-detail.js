@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/page-detail.js (v1.5)
+   APLIKASIKU.ND — js/page-detail.js (v1.6)
    Logika halaman detail aplikasi: konten, screenshot + lightbox,
    video embed, JSON-LD, unduh demo, aplikasi terkait.
    ============================================================ */

@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/admin-dashboard.js (v1.5)
+   APLIKASIKU.ND — js/admin-dashboard.js (v1.6)
    Seksi Dashboard (statistik + aktivitas) dan Kategori (CRUD).
    ============================================================ */
 

@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/admin-konten.js (v1.5)
+   APLIKASIKU.ND — js/admin-konten.js (v1.6)
    Seksi Manajemen Konten (hero, CTA, testimoni, FAQ) dan
    Artikel / Blog (CRUD post).
    ============================================================ */

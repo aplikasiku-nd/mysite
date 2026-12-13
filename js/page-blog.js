@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/page-blog.js (v1.5)
+   APLIKASIKU.ND — js/page-blog.js (v1.6)
    Logika halaman blog: daftar artikel + pembaca artikel tunggal.
    ============================================================ */
 

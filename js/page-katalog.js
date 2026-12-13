@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/page-katalog.js (v1.5)
+   APLIKASIKU.ND — js/page-katalog.js (v1.6)
    Logika halaman katalog (pencarian, filter, urutkan, grid/list,
    load more) dan halaman kategori.
    ============================================================ */

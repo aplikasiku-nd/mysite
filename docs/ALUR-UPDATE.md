@@ -46,13 +46,26 @@ Urutan yang benar saat mengubah kode:
 1. Edit file kode.
 2. Catat perubahan di `CHANGELOG.md` (di bawah `[Unreleased]` atau versi baru).
 3. Naikkan penanda versi:
-   - `?v=` di file HTML yang memuat aset yang berubah (mis. `?v=1.5`),
-   - angka `CACHE` di `sw.js` (`aplikasiku-nd-v1.5`) — agar cache PWA ikut baru,
+   - `?v=` di file HTML yang memuat aset yang berubah (mis. `?v=1.6`),
+   - angka `CACHE` di `sw.js` (`aplikasiku-nd-v1.6`) — agar cache PWA ikut baru,
    - `"version"` di `package.json`.
 4. Push/upload ke GitHub (Bagian 2 di atas). CI otomatis menjalankan cek sintaks + uji browser; bila gagal, perbaiki sebelum dianggap rilis.
 
 - **Bila Anda menerima versi baru dari developer**: poin 2–3 sudah dilakukan developer — Anda cukup upload semua file.
 - **Bila Anda mengedit sendiri**: ikuti keempat langkah di atas; bila tidak dinaikkan pun, pengunjung tetap melihat versi baru dalam ±10 menit (masa cache GitHub Pages) — hanya PWA yang sudah terpasang perlu cache baru.
+
+### Khusus v1.6 — bila kode Edge Function berubah
+
+File di `supabase/functions/**` TIDAK ikut ke hosting statis (GitHub/
+Cloudflare) — deploy terpisah via Supabase CLI:
+
+```bash
+supabase functions deploy inquiry-notify --no-verify-jwt
+```
+
+Kunci tetap berlaku untuk file frontend biasa. Bila SQL trigger
+(`sql/webhook-inquiry.sql`) diubah, jalankan ulang di SQL Editor
+(aman diulang).
 
 ### Sebelum update besar — cadangkan dulu
 

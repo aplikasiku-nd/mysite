@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/admin-prospek.js (v1.5)
+   APLIKASIKU.ND — js/admin-prospek.js (v1.6)
    Seksi Manajemen Prospek: tabel permintaan konsultasi, filter,
    ubah status, detail + riwayat follow-up, hapus.
    ============================================================ */

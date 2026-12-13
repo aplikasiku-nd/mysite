@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/admin-settings.js (v1.5)
+   APLIKASIKU.ND — js/admin-settings.js (v1.6)
    Seksi Pengaturan Website — 5 tab: Identitas & Logo,
    Tampilan & Warna, Koneksi Supabase, Kontak & Sosial,
    SEO & Statistik.

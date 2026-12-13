@@ -243,6 +243,143 @@ yang dikumpulkan berubah, dan merespons permintaan hak subjek data.
 
 ---
 
+## 13. Notifikasi Email & Anti-Spam (v1.6)
+
+### A. Email otomatis tiap permintaan konsultasi (Edge Function + Resend)
+
+**Arsitektur**: pengunjung mengirim formulir → baris baru masuk tabel `inquiries`
+→ trigger database (pg_net) memanggil Edge Function `inquiry-notify` → fungsi
+mengirim email bergaya merek ke email admin via [Resend](https://resend.com).
+Berjalan di server Supabase — tidak bisa dilewati atau dimatikan dari browser.
+
+**Langkah sekali setup:**
+
+1. **Akun Resend** — daftar di [resend.com](https://resend.com) (gratis 100
+   email/hari), buat API Key, salin `re_...`.
+2. **Pasang Supabase CLI** ([docs.supabase.com/functions](https://supabase.com/docs/guides/functions)) lalu dari folder proyek:
+   ```bash
+   supabase login
+   supabase link --project-ref <PROJECT_REF>
+   supabase secrets set \
+     RESEND_API_KEY=re_xxx \
+     NOTIFY_EMAIL=email-admin@aplikasikund.com \
+     WEBHOOK_SECRET=<teks-acak-panjang> \
+     TURNSTILE_SECRET_KEY=0x4AAAAAAA... \
+     FROM_EMAIL="Aplikasiku.nd <notifikasi@aplikasikund.com>" \
+     SITE_URL="https://aplikasikund.com"
+   supabase functions deploy inquiry-notify --no-verify-jwt
+   ```
+   Tanpa FROM_EMAIL: email terkirim dari sandbox `onboarding@resend.dev`
+   (hanya sampai ke email pemilik akun Resend). Agar mengirim ke email
+   admin mana pun: verifikasi domain di Resend (Domain → Add Domain →
+   pasang 3 record DNS di Cloudflare), baru gunakan FROM_EMAIL.
+   `TURNSTILE_SECRET_KEY` diisi setelah widget Turnstile dibuat (langkah
+   B di bawah). Bila widget belum ada, verifikasi token di server
+   otomatis dilewati — formulir tetap berjalan selama masa transisi.
+3. **Trigger database** — buka `sql/webhook-inquiry.sql`, ganti
+   `<PROJECT_REF>` dan `<WEBHOOK_SECRET>` (SAMA dengan secret di langkah 2),
+   jalankan di Supabase SQL Editor (aman diulang).
+4. **Uji** — blok verifikasi (b) di file SQL menyisipkan baris uji;
+   email masuk dalam beberapa detik. Log fungsi: Dashboard → Edge
+   Functions → inquiry-notify → Logs.
+
+**Catatan keamanan**: semua kunci rahasia hanya tinggal sebagai *secret*
+Supabase — tidak pernah menyentuh kode frontend. Karena
+`--no-verify-jwt`, fungsi memverifikasi header `x-webhook-secret`.
+
+### B. Anti-spam formulir kontak (honeypot + Cloudflare Turnstile)
+
+Formulir kontak kini TIGA lapis:
+
+1. **Honeypot** (dua tempat) — kolom `#f-website` tersembunyi dari manusia.
+   Bot yang mengisinya mendapat halaman "sukses" palsu **tanpa data
+   tersimpan**; nilai yang sama dicek ulang di server oleh Edge Function.
+   Aktif permanen, tanpa konfigurasi.
+2. **Cloudflare Turnstile** (opsional, gratis) di halaman:
+   - Dashboard Cloudflare → Turnstile → *Add site* → domain
+     `aplikasikund.com` → salin **Sitekey** (publik) dan **Secret Key**
+     (untuk server).
+   - Isi `TURNSTILE_SITE_KEY: "0x..."` di `js/config.js`, upload ulang.
+   - Widget muncul otomatis di atas tombol kirim; formulir menolak kirim
+     bila verifikasi belum selesai; token selalu di-reset setelah sukses
+     maupun gagal agar pengiriman ulang tidak memakai token mati.
+   - **Kosongkan sitekey** = formulir berjalan normal tanpa widget (cocok
+     untuk Mode Demo / pengembangan lokal — tanpa error console).
+   - **Subdomain otomatis tercakup**: Turnstile memvalidasi hostname dan
+     seluruh subdomainnya — satu sitekey untuk `aplikasikund.com` sudah
+     berlaku pada aplikasi-aplikasi subdomain kelak (Bagian 14).
+3. **Verifikasi token DI SERVER (mode submit)** — token yang dikirim
+   formulir diverifikasi ulang ke endpoint `siteverify` Cloudflare oleh
+   Edge Function `inquiry-notify` (memakai secret `TURNSTILE_SECRET_KEY`),
+   sebelum baris disimpan dengan service role. Bot yang memanggil REST
+   Supabase langsung **ditolak 400** — widget di halaman saja tidak lagi
+   dianggap cukup.
+
+**Alur pengiriman formulir (v1.6)**:
+
+```
+formulir kontak → POST /functions/v1/inquiry-notify (mode: submit)
+  ├─ validasi field + honeypot lapis server
+  ├─ siteverify Turnstile (bila TURNSTILE_SECRET_KEY terpasang)
+  ├─ insert baris `inquiries` (service role)
+  └─ trigger database → fungsi (mode webhook) → email admin via Resend
+```
+
+**Masa transisi yang jujur**: bila fungsi belum di-deploy (404) atau
+gagal jaringan, lapisan data otomatis memakai jalur cadangan insert anon
+langsung — formulir tetap hidup, konsol menandai `inquiry-notify belum
+tersedia`. Kegagalan validasi/verifikasi dari fungsi (4xx) TIDAK
+di-fallback, sehingga proteksi tidak bisa dilewati. Setelah fungsi
+terbukti (email masuk + baris muncul di Admin > Prospek), jalankan
+`sql/opsional-kunci-inquiry.sql` untuk menutup jalur anon selamanya —
+pintu masuk inquiry menjadi Edge Function tunggal.
+
+---
+
+## 14. Arsitektur Domain: Utama & Subdomain Aplikasi (v1.6)
+
+Pola hosting yang menjadi target akhir proyek ini:
+
+```
+aplikasikund.com          → KATALOG APLIKASIKU.ND (situs ini, project
+                            Cloudflare Pages di ROOT domain) — domain utama
+absensi.aplikasikund.com  → Aplikasi Absensi  (project Pages terpisah)
+kasir.aplikasikund.com    → Aplikasi Kasir    (project Pages terpisah)
+...                       → satu subdomain per aplikasi produk
+```
+
+**Langkah menjadikan aplikasi sebagai subdomain:**
+
+1. Deploy aplikasi ke project Cloudflare Pages **tersendiri** (satu
+   project = satu aplikasi; `robots.txt`, `sitemap.xml`, dan `_headers`
+   dikelola masing-masing).
+2. Project Pages → **Custom domains** → tambahkan
+   `nama-aplikasi.aplikasikund.com`. Karena zona DNS `aplikasikund.com`
+   berada di akun Cloudflare yang sama, CNAME biasanya dibuat otomatis;
+   bila manual, arahkan CNAME ke `<project>.pages.dev` (Proxied).
+3. Di katalog ini, isi link produk lewat **Dashboard Admin → Aplikasi →
+   Edit → kolom link demo/website** dengan
+   `https://nama-aplikasi.aplikasikund.com` — kartu katalog dan halaman
+   detail langsung menunjuk ke subdomain aplikasinya.
+4. SEO per subdomain: tiap aplikasi punya `robots.txt` + `sitemap.xml`
+   sendiri dan terdaftar terpisah di Search Console. Sitemap utama
+   `aplikasikund.com` tidak berubah.
+
+**Yang otomatis mengikuti pola ini:**
+
+- **Turnstile**: satu widget dengan hostname `aplikasikund.com` berlaku
+  untuk SEMUA subdomain (Cloudflare memvalidasi hostname dan subdomainnya)
+  — tidak perlu membuat widget baru per aplikasi.
+- **www**: tambahkan `www.aplikasikund.com` sebagai custom domain kedua
+  dengan redirect 301 ke root. Sampai sekarang BELUM dipasang — pengunjung
+  yang mengetik `www.` gagal membuka situs (cek Cloudflare Pages →
+  Custom domains).
+- **Backend**: aplikasi subdomain boleh berbagi project Supabase yang
+  sama atau punya project sendiri; Edge Function `inquiry-notify` milik
+  katalog ini mengurus inquiry formulir kontak katalog saja.
+
+---
+
 ## Troubleshooting Cepat
 
 | Gejala | Penyebab & Solusi |
@@ -255,6 +392,7 @@ yang dikumpulkan berubah, dan merespons permintaan hak subjek data.
 | Katalog kosong setelah connect | SQL belum dijalankan, atau seed tertimpa — cek Table Editor `applications` |
 | Toast kuning "Gagal memuat pengaturan: permission denied for table website_settings" | Kebijakan (policy) baca publik belum terpasang di database — biasanya skema SQL pernah dijalankan sebagian. Jalankan **`sql/perbaikan-policy.sql`** di SQL Editor (aman diulang), muat ulang dengan **Ctrl+Shift+R**. Verifikasi: `sql/cek-storage.sql` blok 7 (inventaris kebijakan per tabel) |
 | Login gagal: "permission denied for table admins" | Email/password benar (auth lolos), tetapi kebijakan akses tabel `admins` belum terpasang. Jalankan **`sql/perbaikan-policy.sql`** versi 2 (setiap langkah melaporkan `OK`/`GAGAL` di panel hasil Run — bila ada `GAGAL`, salin pesannya + hasil BAGIAN 1 untuk analisis). Lalu Ctrl+Shift+R dan login ulang |
+| Toast "Gagal mengirim: new row violates row-level security policy ... inquiries" saat kirim formulir kontak | Policy INSERT peran anon pada tabel `inquiries` hilang / tidak mencakup anon di database — **formulir produksi ikut kena**. Jalankan **`sql/perbaikan-inquiry.sql`** di SQL Editor (aman diulang: diagnostik + pasang ulang policy eksplisit), lalu kirim ulang formulir uji dan hapus baris uji di Admin > Prospek |
 | Login ditolak "bukan admin" | User belum tercatat di tabel `admins` — lihat Bagian 5 langkah 3 |
 | Login gagal: "Email belum dikonfirmasi / Email not confirmed" | User dibuat tanpa **Auto Confirm User** — Authentication → Users → klik titik tiga pada user → **Confirm user**; atau matikan **Confirm email** di Authentication → Sign In → Providers → Email |
 | Login ditolak "belum tercatat di tabel admins" padahal user sudah dibuat | User dibuat **sebelum** skema SQL dijalankan sehingga trigger tidak mencatatnya — jalankan SQL *backfill* pada Bagian 5 langkah 3, atau `sql/cek-storage.sql` Perbaikan D; cek status lengkap di blok 6 file yang sama |
@@ -270,4 +408,6 @@ yang dikumpulkan berubah, dan merespons permintaan hak subjek data.
 | Tidak bisa mengunggah file demo lebih dari batas | Mode Demo membatasi 1,5MB (localStorage), Supabase 5MB — padatkan demo (perkecil gambar, hapus pustaka tak terpakai) atau hubungkan Supabase |
 | Halaman detail kosong | URL kehilangan `?id=<slug>` — gunakan tombol Detail dari katalog |
 | Data yang diinput admin di laptop tidak muncul di HP/perangkat lain | Koneksi lewat panel admin (tab Koneksi Supabase) tersimpan **hanya di browser itu** (localStorage per perangkat) — perangkat lain masih berjalan Mode Demo dengan data contoh sendiri. Solusi permanen: isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY` di **`js/config.js`**, upload ulang file itu, semua perangkat otomatis terhubung ke database yang sama (Ctrl+Shift+R bila perlu). Catatan: aplikasi yang ditambahkan **sebelum** Supabase terhubung hanya ada di localStorage laptop — input ulang setelah koneksi aktif |
-| File sudah di-push ke GitHub tapi tampilan belum berubah di browser | GitHub Pages membangun ulang ±1–2 menit dan cache browser menyimpan aset ±10 menit — tunggu lalu Ctrl+Shift+R. Agar instan untuk semua pengunjung, naikkan versi aset di file HTML terkait (`?v=1.3` → `?v=1.4`) |
+| File sudah di-push ke GitHub tapi tampilan belum berubah di browser | GitHub Pages membangun ulang ±1–2 menit dan cache browser menyimpan aset ±10 menit — tunggu lalu Ctrl+Shift+R. Agar instan untuk semua pengunjung, naikkan versi aset di file HTML terkait (`?v=1.5` → `?v=1.6`) |
+| Email notifikasi inquiry tidak masuk | Cek berurutan: (1) trigger terpasang — jalankan verifikasi (a) di `sql/webhook-inquiry.sql`; (2) riwayat panggilan — verifikasi (c) `net._http_response`, `status_code` selain 200 menunjukkan masalah fungsi; (3) log fungsi di Dashboard → Edge Functions; (4) email uji Resend masuk ke folder Spam; (5) domain pengirim belum diverifikasi — tanpa FROM_EMAIL, email hanya sampai ke pemilik akun Resend |
+| Kotak verifikasi Turnstile tidak muncul di formulir kontak | `TURNSTILE_SITE_KEY` di `js/config.js` masih kosong (widget memang sengaja tidak dirender) — isi sitekey, upload ulang, Ctrl+Shift+R. Bila sudah terisi tapi kotak tak kunjung selesai: domain situs belum terdaftar di konfigurasi Turnstile Cloudflare |

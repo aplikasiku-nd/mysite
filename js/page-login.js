@@ -1,5 +1,5 @@
 /* ============================================================
-   APLIKASIKU.ND — js/page-login.js (v1.5)
+   APLIKASIKU.ND — js/page-login.js (v1.6)
    Logika halaman login admin: akun demo pada Mode Demo,
    login Supabase Auth + reset password pada mode produksi.
    ============================================================ */
