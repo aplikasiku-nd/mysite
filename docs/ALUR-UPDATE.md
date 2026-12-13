@@ -29,19 +29,30 @@ Untuk: perbaikan bug, fitur baru, perubahan desain — semua file di dalam `apli
 1. Buka repo Anda di `github.com` → pastikan login.
 2. Klik **Add file → Upload files**.
 3. **Drag & drop semua file dan folder** dari versi terbaru (ekstrak zip dulu, lalu seret seluruh isinya — folder boleh diseret sekaligus, GitHub mempertahankan struktur).
-4. Tulis pesan commit, misal `Update v1.3` → klik **Commit changes**.
+4. Tulis pesan commit, misal `Update v1.4` → klik **Commit changes**.
 5. Tunggu **±1–2 menit** (GitHub Pages membangun ulang otomatis).
 6. Buka link website → perubahan sudah tampil. Bila di browser Anda masih versi lama: **Ctrl+Shift+R** (HP: gunakan tab penyamaran untuk cek versi bersih).
 
 > Menyeret SEMUA file aman dilakukan: file yang tidak berubah nilainya sama persis, jadi tidak ada efek samping.
 
-### Penanda versi aset (`?v=`) — kapan perlu naik
+### Versi & pencatatan perubahan (SemVer + CHANGELOG) — WAJIB sejak v1.4
 
-Setiap file HTML memuat tautan aset berbentuk `css/style.css?v=1.3` dan `js/app.js?v=1.3`. Angka ini menendang cache browser pengunjung agar segera mengambil file baru.
+Setiap perubahan kode **wajib dicatat** di `CHANGELOG.md` dengan penomoran
+Semantic Versioning (`MAJOR.MINOR.PATCH`), misal `v1.4.1` untuk perbaikan
+kecil, `v1.5.0` untuk fitur baru.
 
-- **Bila Anda menerima versi baru dari developer**: angka versi di dalam file HTML sudah dinaikkan oleh developer — Anda cukup upload semua file, tidak perlu mengedit apa pun.
-- **Bila Anda mengedit sendiri** `css/style.css` atau `js/*.js` dan ingin langsung terlihat: ubah angka di belakang `?v=` pada file HTML yang memuatnya (mis. `?v=1.4`), lalu upload file HTML tersebut bersama file yang diedit.
-- Bila tidak dinaikkan pun, pengunjung tetap melihat versi baru dalam ±10 menit (masa cache GitHub Pages).
+Urutan yang benar saat mengubah kode:
+
+1. Edit file kode.
+2. Catat perubahan di `CHANGELOG.md` (di bawah `[Unreleased]` atau versi baru).
+3. Naikkan penanda versi:
+   - `?v=` di file HTML yang memuat aset yang berubah (mis. `?v=1.5`),
+   - angka `CACHE` di `sw.js` (`aplikasiku-nd-v1.5`) — agar cache PWA ikut baru,
+   - `"version"` di `package.json`.
+4. Push/upload ke GitHub (Bagian 2 di atas). CI otomatis menjalankan cek sintaks + uji browser; bila gagal, perbaiki sebelum dianggap rilis.
+
+- **Bila Anda menerima versi baru dari developer**: poin 2–3 sudah dilakukan developer — Anda cukup upload semua file.
+- **Bila Anda mengedit sendiri**: ikuti keempat langkah di atas; bila tidak dinaikkan pun, pengunjung tetap melihat versi baru dalam ±10 menit (masa cache GitHub Pages) — hanya PWA yang sudah terpasang perlu cache baru.
 
 ### Sebelum update besar — cadangkan dulu
 
@@ -54,13 +65,29 @@ Di repo GitHub: **Code → tombol hijau Code → Download ZIP** — simpan sebag
 Setiap kali versi baru dirilis, developer akan menyertakan **daftar file yang berubah**. Dua pilihan:
 
 - **Praktis (disarankan)**: upload semua isi zip terbaru mengikuti Langkah di Bagian 2 — satu commit, selesai.
-- **Ringan**: upload hanya file yang tercantum berubah (misal hanya `js/app.js` + `demo.html`).
+- **Ringan**: upload hanya file yang tercantum berubah (misal hanya `js/core.js` + `js/page-detail.js` + `demo.html`).
 
 Selalu ikuti catatan rilis: beberapa versi meminta menjalankan file SQL tertentu di **Supabase SQL Editor** (aman diulang; setiap langkah melaporkan `OK`/`GAGAL`) — lakukan SEBELUM menguji fitur baru.
 
 ---
 
-## 4. Checklist cepat setelah update
+## 4. Backup otomatis bersamaan dengan update
+
+Karena tiap update menyentuh data yang sudah dikumpulkan (aplikasi, prospek),
+jalankan cadangan database **sebelum** mengunggah kode baru:
+
+```bash
+SUPABASE_URL="https://xxxx.supabase.co" \
+SUPABASE_SERVICE_ROLE="<service_role dari dashboard>" \
+bash tools/backup-supabase.sh
+```
+
+Hasil CSV tersimpan di folder `backups/<tanggal>/`. Prosedur lengkap
+(restore, uji berkala, retensi): `docs/DR-BCP.md`.
+
+---
+
+## 5. Checklist cepat setelah update
 
 | Cek | Cara |
 |---|---|
@@ -70,6 +97,8 @@ Selalu ikuti catatan rilis: beberapa versi meminta menjalankan file SQL tertentu
 | Panel admin | Login di `admin.html`, tambah 1 aplikasi uji, pastikan muncul di katalog |
 | Demo aplikasi | Buka satu demo via tombol **Coba Demo** |
 | Video demo | Buka aplikasi yang punya video — iframe harus tampil, bukan "menolak untuk terhubung" |
+| CI hijau | Tab **Actions** di repo GitHub: semua centang hijau |
+| PWA terpasang | Chrome HP: menu → **Tambahkan ke layar utama** berfungsi |
 
 ---
 

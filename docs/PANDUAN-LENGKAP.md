@@ -157,7 +157,7 @@ Fitur ini menambahkan demo yang **bisa dicoba langsung oleh pengunjung** dari we
 
 **Syarat file demo**
 
-1. Satu file `index.html` mandiri: CSS/JS **inline** atau dimuat dari CDN; gambar sebaiknya base64 atau URL eksternal. File pendamping (style.css lokal, js/app.js lokal) **tidak akan terbaca** oleh viewer.
+1. Satu file `index.html` mandiri: CSS/JS **inline** atau dimuat dari CDN; gambar sebaiknya base64 atau URL eksternal. File pendamping (style.css lokal, js/core.js lokal) **tidak akan terbaca** oleh viewer.
 2. Ukuran maksimal **5MB** (Supabase) / **1,5MB** (Mode Demo, karena batas localStorage).
 3. Demo **boleh memakai `localStorage`/`sessionStorage`** (misal menyimpan data form atau hasil pengerjaan) — penyimpanan berjalan normal di dalam viewer. Tetap **jangan pernah** menaruh kode/data rahasia di file demo (pengunjung memang bisa melihat dan menjalankannya).
 
@@ -207,9 +207,39 @@ Mode demo berguna untuk mencoba seluruh alur — termasuk dashboard admin — se
 - **Kunci**: hanya `anon` key di frontend. Jangan pernah membagikan `service_role` key. Bila terlanjur, **rotate** key di Supabase → Settings → API.
 - **RLS aktif di semua tabel** — jangan dinonaktifkan. Uji: buka website dalam mode incognito; Anda harus bisa membaca katalog tetapi tidak bisa mengubah apa pun.
 - **Akun admin**: minimalkan jumlah admin; hapus dari tabel `admins` bila ada yang keluar dari tim.
-- **Backup**: Supabase otomatis menyimpan backup harian (paket Pro). Untuk paket gratis, ekspor berkala lewat Table Editor → Export CSV, atau SQL Editor: `select * from applications;`.
+- **Backup**: Supabase otomatis menyimpan backup harian (paket Pro). Untuk paket gratis, gunakan skrip `tools/backup-supabase.sh` mingguan (lihat Bagian 12) — lebih cepat daripada ekspor manual.
 - **Performa**: kompres gambar sebelum upload (cth: squoosh.app); SVG thumbnail bawaan sudah sangat ringan.
 - **Pembaruan konten rutin**: terbitkan artikel 1-2x per bulan dan perbarui status aplikasi — membantu SEO dan kepercayaan pengunjung.
+
+---
+
+## 12. Kepatuhan Standar (v1.4)
+
+Sejak v1.4, proyek menyertakan perangkat kepatuhan untuk 9 standar. Ringkasan
+pemetaan standar → perangkat → kewajiban rutin Anda:
+
+| Standar | Perangkat di proyek | Kewajiban Anda |
+|---|---|---|
+| **GitHub & Cloudflare Deployment** | Aset berversi `?v=`, `_headers` (Cloudflare), `404.html`, `robots.txt`, `sitemap.xml`, `vercel.json`, `docs/ALUR-UPDATE.md` | Upload semua file saat update; pastikan CI hijau sebelum menganggap rilis selesai |
+| **PWA-001** (Progressive Web App) | `manifest.webmanifest`, ikon 192/512 + maskable (`assets/img/icons/`), service worker `sw.js`, registrasi otomatis di `main.js` | Saat mengubah CSS/JS: naikkan `?v=` **dan** angka `CACHE` di `sw.js` agar cache PWA ikut segar |
+| **QA-001** (Quality Assurance) | CI GitHub Actions (`.github/workflows/ci.yml`): `node --check` + 6 uji browser Playwright; uji bisa dijalankan lokal: `npm install` → `npx playwright test` | Jangan merge/upload saat CI merah; tambahkan 1 uji baru untuk setiap fitur penting |
+| **REL-001** (Production Release) | `CHANGELOG.md` (Keep a Changelog + SemVer), `package.json` `"version"`, alur di `docs/ALUR-UPDATE.md` | Catat setiap perubahan di CHANGELOG sebelum push; gunakan urutan edit → catat → naik versi → push |
+| **LIC-001** (Licensing) | `LICENSE` (hak cipta proprietary) + tabel atribusi pihak ketiga di README | Tetap sertakan file LICENSE & atribusi bila menyerahkan kode ke klien |
+| **DOC-001** (Documentation) | README, `docs/PANDUAN-LENGKAP.md`, `docs/ALUR-UPDATE.md`, `docs/DR-BCP.md`, komentar berbahasa Indonesia di kode/SQL | Perbarui dokumen terkait setiap menambah fitur — dokumen usang = standar dilanggar |
+| **MNT-001** (Maintenance) | Tabel "Jadwal Perawatan" di README; CDN `@supabase/supabase-js` dikunci `@2.120.0` | Jalankan jadwal: mingguan backup, bulanan retensi + cek pembaruan, kuartalan uji restore + CI |
+| **BCP-001** (Backup & DR) | `tools/backup-supabase.sh`, `docs/DR-BCP.md` (RPO 7 hari / RTO 1 hari + prosedur restore A–D), `sql/retensi-data.sql` | Backup mingguan sebelum update; isi log uji restore di DR-BCP setiap kuartal |
+| **PDP-001** (Perlindungan Data Pribadi) | `kebijakan-privasi.html` (UU PDP 27/2022), kotak persetujuan wajib di formulir kontak, tautan privasi di footer, retensi 24 bulan | Jangan tambah pengumpulan data baru tanpa memperbarui Kebijakan Privasi; tanggapi permintaan hapus data ≤ 14 hari kerja |
+
+**Kewajiban yang tetap manual (tidak bisa diotomasi):** menjalankan backup
+mingguan, mengisi log uji restore, mengupdate Kebijakan Privasi bila data
+yang dikumpulkan berubah, dan merespons permintaan hak subjek data.
+
+**Memeriksa kepatuhan dengan cepat:**
+
+1. CI hijau di tab **Actions** → QA & Deployment aman.
+2. `kebijakan-privasi.html` terbuka + kotak persetujuan muncul → PDP aman.
+3. Ada folder `backups/<minggu-ini>/` → BCP aman.
+4. Entri terakhir `CHANGELOG.md` = versi yang sedang online → REL aman.
 
 ---
 
@@ -231,10 +261,10 @@ Mode demo berguna untuk mencoba seluruh alur — termasuk dashboard admin — se
 | Halaman admin putih / tidak mereaksi setelah login | Cache JS lama — tekan **Ctrl+Shift+R**; pastikan `js/admin.js` dan `js/supabase.js` versi terbaru sudah diunggah ke hosting |
 | Upload gagal di mode Supabase | Cek kebijakan storage pada SQL (Bagian 12 skema) dan pastikan login admin aktif |
 | Formulir gagal terkirim | Validasi RLS menolak input — pastikan nama, WA (8-20 digit), email berisi `@`, dan deskripsi terisi |
-| Video demo: "www.youtube.com menolak untuk terhubung" | Tautan berformat `watch?v=` tidak boleh ditampilkan di iframe — versi terbaru otomatis mengonversi semua bentuk tautan ke `/embed/` (perbarui `js/app.js` + Ctrl+Shift+R). Tetap menolak? Video bersifat **Privat** atau **Allow embedding** dimatikan pemiliknya — YouTube Studio → video → Detail → cek "Layanan penyematan" |
+| Video demo: "www.youtube.com menolak untuk terhubung" | Tautan berformat `watch?v=` tidak boleh ditampilkan di iframe — versi terbaru otomatis mengonversi semua bentuk tautan ke `/embed/` (fungsi `embedVideoUrl` di `js/core.js`; perbarui berkas itu lalu Ctrl+Shift+R). Tetap menolak? Video bersifat **Privat** atau **Allow embedding** dimatikan pemiliknya — YouTube Studio → video → Detail → cek "Layanan penyematan" |
 | Tombol "Coba Demo" tidak muncul padahal demo sudah diunggah | Database lama belum punya tabel `app_demos`/kolom bendera — jalankan **`sql/tambah-demo.sql`**, lalu Ctrl+Shift+R. Di Mode Demo: perbarui semua file (terutama `js/supabase.js`, `js/demo-data.js`) lalu hard refresh |
 | Demo terbuka kosong/putih di halaman demo.html | File demo tidak mandiri — viewer hanya menjalankan SATU file `index.html`; gabungkan CSS/JS inline (atau CDN) dan gambar base64 |
-| Demo macet di "Memuat data..." dan Console menampilkan `SecurityError: Failed to read the 'localStorage'` | File `demo.html`/`js/app.js` versi lama — sandbox belum membawa `allow-same-origin`. Perbarui **kedua file** tersebut ke versi terbaru lalu Ctrl+Shift+R. Versi baru juga menyisipkan penyimpanan cadangan otomatis bila peramban masih memblokir penyimpanan |
+| Demo macet di "Memuat data..." dan Console menampilkan `SecurityError: Failed to read the 'localStorage'` | File `demo.html`/`js/page-demo.js` versi lama — sandbox belum membawa `allow-same-origin`. Perbarui **kedua file** tersebut ke versi terbaru lalu Ctrl+Shift+R. Versi baru juga menyisipkan penyimpanan cadangan otomatis bila peramban masih memblokir penyimpanan |
 | Console demo menampilkan peringatan Tailwind CDN / LockManager | Bersifat informatif dan tidak mengganggu demo — abaikan saja |
 | Upload demo gagal "permission denied for table app_demos" | Kebijakan tabel demo belum terpasang — jalankan `sql/tambah-demo.sql` (Bagian 4 di dalamnya membuat 2 kebijakan RLS) dan pastikan login admin aktif, lalu Ctrl+Shift+R |
 | Tidak bisa mengunggah file demo lebih dari batas | Mode Demo membatasi 1,5MB (localStorage), Supabase 5MB — padatkan demo (perkecil gambar, hapus pustaka tak terpakai) atau hubungkan Supabase |

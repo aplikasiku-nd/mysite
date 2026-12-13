@@ -34,7 +34,7 @@ window.APLIKASIKU_CONFIG = {
 
   /* Domain final untuk SEO (canonical, sitemap, Open Graph).
      Contoh: "https://www.aplikasiku.nd" — biarkan kosong saat masih lokal. */
-  SITE_URL: "",
+  SITE_URL: "https://aplikasikund.com/",
 
   /* Akun demo untuk Mode Demo (preview tanpa Supabase). */
   DEMO_ADMIN_EMAIL: "admin@aplikasiku.nd",

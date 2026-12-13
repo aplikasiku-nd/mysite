@@ -11,4 +11,5 @@
   <url><loc>https://www.aplikasiku.nd/tentang.html</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
   <url><loc>https://www.aplikasiku.nd/kontak.html</loc><changefreq>yearly</changefreq><priority>0.7</priority></url>
   <url><loc>https://www.aplikasiku.nd/blog.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.aplikasiku.nd/kebijakan-privasi.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
 </urlset>
