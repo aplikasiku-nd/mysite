@@ -10,7 +10,10 @@
   "orientation": "portrait-primary",
   "background_color": "#FFFFFF",
   "theme_color": "#0A1F44",
-  "categories": ["business", "productivity"],
+  "categories": [
+    "business",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "assets/img/icons/icon-192.png",
@@ -42,5 +45,10 @@
       "url": "kontak.html",
       "description": "Ajukan permintaan aplikasi"
     }
+  ],
+  "id": "/?source=pwa",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
   ]
 }

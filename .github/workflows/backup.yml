@@ -1,0 +1,151 @@
+# ============================================================
+# APLIKASIKU.ND — .github/workflows/backup.yml (v1.12.1, OPS-001)
+# ------------------------------------------------------------
+# CADANGAN DATABASE OTOMATIS MINGGUAN (pg_dump penuh + skema).
+#
+# CARA MENGAKTIFKAN (sekali saja, ±5 menit):
+#   1. Ambil URI database (DISARANKAN: Session Pooler):
+#      Supabase Dashboard -> Connect -> "Session pooler" -> salin
+#      URI, ganti [YOUR-PASSWORD] dengan password database asli.
+#      Format: postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+#      (Pakai SESSION pooler port 5432 — BUKAN Transaction pooler
+#      port 6543; pg_dump tidak cocok dengan mode transaction.)
+#
+#      Kenapa pooler? Koneksi langsung db.<ref>.supabase.co pada
+#      project baru hanya merespons IPv6, sedangkan runner GitHub
+#      Actions TIDAK punya IPv6 — pg_dump akan gagal "Network is
+#      unreachable". Pooler mendukung IPv4.
+#
+#   2. Di repo GitHub: Settings -> Secrets and variables -> Actions
+#      -> New repository secret:
+#         Name   : SUPABASE_DB_URL
+#         Secret : <URI dari langkah 1>
+#
+#   3. Uji sekali: tab Actions -> "Backup Database" -> Run workflow.
+#      Setelah itu backup berjalan sendiri setiap Minggu 01:00 UTC
+#      (08.00 WIB); hasil disimpan sebagai artifact repo dengan
+#      retensi 90 hari, lengkap ringkasan isi dump di halaman run.
+#
+# PULIHKAN (docs/DR-BCP.md): unduh artifact terbaru, lalu
+#   gunzip -c cadangan-aplikasikund-<tanggal>.sql.gz > cadangan.sql
+#   psql "$SUPABASE_DB_URL" -f cadangan.sql
+# — uji pulihkan DI PROJECT UJI terlebih dahulu, bukan produksi.
+# ============================================================
+
+name: Backup Database
+
+on:
+  schedule:
+    - cron: "0 1 * * 0"   # Minggu 01:00 UTC = 08.00 WIB
+  workflow_dispatch: {}    # tombol jalankan manual di tab Actions
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    name: pg_dump + verifikasi + artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validasi secret
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Secret SUPABASE_DB_URL belum diisi — lihat langkah aktivasi pada komentar berkas ini."
+            exit 1
+          fi
+          case "$SUPABASE_DB_URL" in
+            *pooler.supabase.com*)
+              echo "Secret memakai Session Pooler — jalur yang didukung penuh runner GitHub."
+              ;;
+            *db.*.supabase.com*)
+              echo "::warning::Secret memakai koneksi langsung db.<ref>.supabase.co."
+              echo "Project Supabase baru hanya merespons IPv6 pada koneksi langsung, sedangkan runner GitHub tidak punya IPv6 — dump berisiko gagal 'Network is unreachable'."
+              echo "Disarankan ganti ke URI Session Pooler (Supabase Dashboard -> Connect -> Session pooler) lalu perbarui secret."
+              ;;
+            *)
+              echo "::warning::Host tidak dikenali — melanjutkan apa adanya."
+              ;;
+          esac
+          # Isi secret tidak pernah dicetak ke log.
+
+      - name: Instal klien PostgreSQL versi terbaru
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl ca-certificates gnupg lsb-release
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            | sudo gpg --dearmor --yes -o /usr/share/keyrings/pgdg.gpg
+          echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          psql --version && pg_dump --version
+
+      - name: Uji koneksi database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if ! psql "$SUPABASE_DB_URL" -tAc "select current_database();" > /dev/null 2>&1; then
+            echo "::error::Gagal terhubung ke database. Periksa tiga hal berikut:"
+            echo "  1. [YOUR-PASSWORD] pada URI masih belum diganti dengan password asli."
+            echo "  2. Password salah / sudah diubah (reset: Supabase Dashboard -> Settings -> Database)."
+            echo "  3. Memakai koneksi langsung db.<ref>.supabase.co (IPv6-only) — pakai URI Session Pooler."
+            exit 1
+          fi
+          echo "Koneksi OK — database: $(psql "$SUPABASE_DB_URL" -tAc 'select current_database();')"
+
+      - name: Dump seluruh database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          TANGGAL=$(date -u +%Y%m%d-%H%M)
+          pg_dump "$SUPABASE_DB_URL" \
+            --no-owner --no-privileges \
+            --file "cadangan-aplikasikund-${TANGGAL}.sql"
+          pg_dump "$SUPABASE_DB_URL" \
+            --no-owner --no-privileges --schema-only \
+            --file "skema-aplikasikund-${TANGGAL}.sql"
+          gzip -f "cadangan-aplikasikund-${TANGGAL}.sql"
+          echo "TANGGAL=${TANGGAL}" >> "$GITHUB_ENV"
+
+      - name: Pemeriksaan kewarasan dump + ringkasan
+        run: |
+          SQL="cadangan-aplikasikund-${TANGGAL}.sql.gz"
+          SCHEMA="skema-aplikasikund-${TANGGAL}.sql"
+          test -s "$SQL" || { echo "::error::Berkas dump kosong/tidak ada — backup dianggap gagal."; exit 1; }
+          UKURAN=$(du -h "$SQL" | cut -f1)
+          TABEL=$(gunzip -c "$SQL" | grep -c "^CREATE TABLE" || true)
+          COPYX=$(gunzip -c "$SQL" | grep -c "^COPY " || true)
+          echo "Dump: ${UKURAN} | tabel: ${TABEL} | blok data (COPY): ${COPYX}"
+          if [ "${TABEL:-0}" -eq 0 ]; then
+            echo "::warning::Tidak ada CREATE TABLE terdeteksi — periksa isi dump dan koneksi."
+          fi
+          {
+            echo "## Cadangan database selesai"
+            echo ""
+            echo "| Item | Nilai |"
+            echo "|---|---|"
+            echo "| Waktu (UTC) | $(date -u '+%Y-%m-%d %H:%M') |"
+            echo "| Ukuran dump (.sql.gz) | ${UKURAN} |"
+            echo "| Jumlah tabel | ${TABEL} |"
+            echo "| Blok data (COPY) | ${COPYX} |"
+            echo "| Skema terpisah | ${SCHEMA} |"
+            echo ""
+            echo "**Pulihkan** (selalu uji di project uji dulu — docs/DR-BCP.md):"
+            echo '```bash'
+            echo "gunzip -c cadangan-aplikasikund-*.sql.gz > cadangan.sql"
+            echo 'psql "$SUPABASE_DB_URL" -f cadangan.sql'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Unggah artifact (retensi 90 hari)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadangan-database-${{ github.run_id }}
+          path: |
+            cadangan-aplikasikund-*.sql.gz
+            skema-aplikasikund-*.sql
+          retention-days: 90
+          if-no-files-found: error

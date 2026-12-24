@@ -1,8 +1,13 @@
 /* ============================================================
-   APLIKASIKU.ND — js/admin-settings.js (v1.6)
-   Seksi Pengaturan Website — 5 tab: Identitas & Logo,
+   APLIKASIKU.ND — js/admin-settings.js (v1.12.1)
+   Seksi Pengaturan Website — 8 tab: Identitas & Logo,
    Tampilan & Warna, Koneksi Supabase, Kontak & Sosial,
-   SEO & Statistik.
+   SEO, Data & Cadangan (v1.9), CADANGAN & PEMANTAUAN (v1.12.1 —
+   status Sentry/analitik + panduan aktivasi backup mingguan
+   GitHub Actions), dan TIM ADMIN (v1.12 — daftar admin + peran
+   superadmin/editor, tambah/hapus).
+   Sejak v1.11 angka statistik beranda dihitung OTOMATIS
+   dari katalog — tidak lagi diisi manual (kejujuran data).
    ============================================================ */
 
 (function () {
@@ -24,7 +29,10 @@
       { id: "tampilan", icon: "fa-palette", label: "Tampilan & Warna" },
       { id: "koneksi", icon: "fa-plug-circle-bolt", label: "Koneksi Supabase" },
       { id: "kontak", icon: "fa-address-book", label: "Kontak & Sosial" },
-      { id: "seo", icon: "fa-magnifying-glass-chart", label: "SEO & Statistik" }
+      { id: "seo", icon: "fa-magnifying-glass-chart", label: "SEO" },
+      { id: "data", icon: "fa-database", label: "Data & Cadangan" },
+      { id: "ops", icon: "fa-tower-broadcast", label: "Cadangan & Pemantauan" },
+      { id: "tim", icon: "fa-users-gear", label: "Tim Admin" }
     ];
     el.innerHTML = '<div class="a-tabs" role="tablist">' + TABS.map(function (t) {
       return '<button type="button" class="a-tab" data-tab="' + t.id + '" role="tab"><i class="fa-solid ' + t.icon + '"></i>' + t.label + "</button>";
@@ -32,7 +40,7 @@
     var body = document.getElementById("set-body");
     var RENDERERS = {
       identitas: renderTabIdentitas, tampilan: renderTabTampilan, koneksi: renderTabKoneksi,
-      kontak: renderTabKontak, seo: renderTabSeo
+      kontak: renderTabKontak, seo: renderTabSeo, data: renderTabData, ops: renderTabOps, tim: renderTabTim
     };
     function open(key) {
       el.querySelectorAll(".a-tab").forEach(function (b) { b.classList.toggle("is-active", b.dataset.tab === key); });
@@ -233,25 +241,232 @@
     });
   }
 
-  /* ---- Tab 5: SEO & Statistik ---- */
+  /* ---- Tab 5: SEO ----
+     v1.11: kolom "Total Pengguna" & "Proyek Selesai" DIHAPUS —
+     angka statistik beranda kini selalu dihitung otomatis dari
+     katalog nyata (lihat js/page-home.js) agar website jujur
+     dan bisa dipercaya pelanggan. */
   function renderTabSeo(body) {
     var s = state;
-    body.innerHTML = h.panel("SEO & Statistik Beranda", "", '<div class="form-grid">' +
+    body.innerHTML = h.panel("SEO Beranda", "", '<div class="form-grid">' +
       h.field("SEO Title", h.inp("e-title", s.seo_title, "text"), true, "Judul pada tab browser & hasil pencarian Google (disarankan maks 60 karakter).") +
       h.field("Meta Description", h.ta("e-desc", s.seo_description, 3), true, "Ringkasan 150-160 karakter untuk hasil pencarian.") +
       h.field("Domain Produksi (canonical & Open Graph)", h.inp("e-url", s.site_url, "text", "https://www.aplikasiku.nd"), false, "Isi setelah domain final aktif — dipakai untuk canonical link, og:url, dan konsistensi sitemap.") +
-      h.field("Statistik: Total Pengguna (angka animasi beranda)", h.inp("e-users", s.stats_users, "number")) +
-      h.field("Statistik: Total Proyek Selesai (angka)", h.inp("e-projects", s.stats_projects, "number")) +
-      '<div class="form-actions"><button class="btn btn--primary" id="e-save"><i class="fa-solid fa-floppy-disk"></i> Simpan SEO &amp; Statistik</button></div>' +
+      '<div class="a-note field--full"><i class="fa-solid fa-circle-check"></i><div><b>Statistik beranda kini otomatis & jujur.</b> Angka Total Aplikasi, Total Kategori, Proyek Selesai, dan Total Dilihat dihitung langsung dari katalog Anda — tidak perlu dan tidak bisa diisi manual lagi, sehingga pelanggan melihat data yang benar-benar ada.</div></div>' +
+      '<div class="form-actions"><button class="btn btn--primary" id="e-save"><i class="fa-solid fa-floppy-disk"></i> Simpan SEO</button></div>' +
       "</div></div>");
     document.getElementById("e-save").addEventListener("click", function () {
       h.saveSettingsBtn("e-save", {
         seo_title: h.sgval("e-title"), seo_description: h.sgval("e-desc"),
-        site_url: h.sgval("e-url").replace(/\/$/, ""),
-        stats_users: String(Number(h.sgval("e-users")) || 0), stats_projects: String(Number(h.sgval("e-projects")) || 0)
-      }, "SEO tersimpan", "Judul, deskripsi, dan statistik beranda diperbarui.", function () { UI.applyIdentity(state); });
+        site_url: h.sgval("e-url").replace(/\/$/, "")
+      }, "SEO tersimpan", "Judul & deskripsi beranda diperbarui. Statistik beranda dihitung otomatis dari katalog.", function () { UI.applyIdentity(state); });
     });
   }
 
-  AD.registerSection("pengaturan", { title: "Pengaturan Website", icon: "fa-gear", render: renderPengaturan });
+  /* ---- Tab 6: Data & Cadangan (v1.9, tabel v1.10) ----
+     Ekspor SELURUH isi database sebagai satu berkas JSON —
+     cadangan lengkap untuk DR/BCP (docs/DR-BCP.md) tanpa perlu
+     baris perintah tools/backup-supabase.sh. */
+  var BACKUP_TABLES = ["categories", "applications", "app_demos", "inquiries", "follow_ups", "testimonials", "faqs", "posts", "notifications", "monthly_summaries", "website_settings"];
+  var BACKUP_LABELS = { categories: "kategori", applications: "aplikasi", app_demos: "demo terpasang", inquiries: "prospek", follow_ups: "follow-up", testimonials: "testimoni", faqs: "FAQ", posts: "artikel", notifications: "notifikasi", monthly_summaries: "ringkasan bulanan", website_settings: "pengaturan" };
+
+  function renderTabData(body) {
+    body.innerHTML = h.panel("Data & Cadangan", "",
+      '<div class="backup-box">' +
+        '<div class="backup-box__row">' +
+          '<div class="backup-box__info"><i class="fa-solid fa-file-arrow-down"></i>' +
+            '<div><b>Cadangan JSON Lengkap</b><span>Unduh seluruh isi database — kategori, aplikasi, demo terpasang, prospek, follow-up, testimoni, FAQ, artikel, notifikasi, ringkasan bulanan, dan pengaturan — sebagai satu berkas <code>cadangan-aplikasikund-&lt;tanggal&gt;.json</code>. Akses tetap mengikuti RLS: hanya data yang boleh Anda baca yang ikut.</span></div></div>' +
+            '<button class="btn btn--primary" id="d-backup"><i class="fa-solid fa-download"></i> Ekspor Semua Data (JSON)</button>' +
+          "</div>" +
+          '<div class="a-note"><i class="fa-solid fa-shield-halved"></i><div><b>Saran rutinitas (docs/DR-BCP.md):</b> cadangkan mingguan dan sebelum setiap pembaruan besar; simpan berkas di penyimpanan terpisah (bukan hanya komputer ini). Untuk pemulihan, gunakan Supabase Table Editor / SQL Editor — berkas berisi baris per tabel apa adanya.</div></div>' +
+          '<div class="backup-box__status" id="d-backup-status"></div>' +
+        "</div>");
+    document.getElementById("d-backup").addEventListener("click", function () {
+      var btn = this;
+      var status = document.getElementById("d-backup-status");
+      btn.disabled = true;
+      btn.dataset.label = btn.innerHTML;
+      h.setBusy(btn, true, "Menyiapkan...");
+      status.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Membaca tabel...';
+      Promise.all(BACKUP_TABLES.map(function (t) {
+        /* v1.10: tahan-gagal — tabel yang belum ada (SQL v1.10 belum
+           dijalankan) tidak menggagalkan seluruh cadangan */
+        return DB.fetchTable(t)
+          .then(function (rows) { return [t, rows || []]; })
+          .catch(function () { return [t, []]; });
+      })).then(function (pairs) {
+        var data = {}, counts = [];
+        pairs.forEach(function (p) {
+          data[p[0]] = p[1];
+          if (p[1].length) counts.push(p[1].length + " " + (BACKUP_LABELS[p[0]] || p[0]));
+        });
+        var payload = {
+          meta: {
+            app: "Aplikasiku.nd",
+            version: "1.12.1",
+            mode: DB.mode || window.APLIKASIKU_MODE,
+            generated_at: new Date().toISOString(),
+            generated_by: (AD.user && AD.user.email) || "admin"
+          },
+          data: data
+        };
+        var json = JSON.stringify(payload, null, 2);
+        var fname = "cadangan-aplikasikund-" + new Date().toISOString().slice(0, 10) + ".json";
+        var blob = new Blob([json], { type: "application/json;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        var kb = (json.length / 1024).toFixed(1);
+        status.innerHTML = '<i class="fa-solid fa-circle-check" style="color:var(--green)"></i> <b>' + esc(fname) + "</b> diunduh (" + kb + " KB) — berisi " + (counts.join(", ") || "tidak ada baris") + ".";
+        UI.toast("success", "Cadangan JSON diunduh", fname + " (" + kb + " KB)");
+      }).catch(function (e) {
+        status.innerHTML = "";
+        h.errToast(e);
+      }).finally(function () {
+        btn.disabled = false;
+        btn.innerHTML = btn.dataset.label;
+      });
+    });
+  }
+
+  /* ---- Tab 7: Cadangan & Pemantauan (v1.12.1, OPS-001) ----
+     Status pemantauan error (Sentry) & analitik pengunjung dari
+     js/config.js, tombol uji kirim error ke Sentry, dan panduan
+     aktivasi cadangan mingguan otomatis (GitHub Actions + secret
+     SUPABASE_DB_URL). Tab ini TIDAK menulis ke database — hanya
+     menampilkan status & panduan, aman untuk semua peran. */
+  function renderTabOps(body) {
+    var CFG = window.APLIKASIKU_CONFIG || {};
+    var sentryOn = !!CFG.SENTRY_DSN;
+    var analyticsOn = !!(CFG.ANALYTICS_SRC && CFG.ANALYTICS_WEBSITE_ID);
+    var badge = function (on) {
+      return '<span class="badge ' + (on ? "badge--ok" : "badge--demo") + '"><i class="fa-solid ' + (on ? "fa-circle-check" : "fa-circle-xmark") + '"></i> ' + (on ? "Aktif" : "Nonaktif") + "</span>";
+    };
+    body.innerHTML = h.panel("Cadangan & Pemantauan", "",
+      '<div class="backup-box">' +
+        '<div class="backup-box__row">' +
+          '<div class="backup-box__info"><i class="fa-solid fa-bug-slash"></i>' +
+            '<div><b>Pemantau error — Sentry</b><span>' + (sentryOn
+              ? "Setiap error JavaScript di situs &amp; dashboard terkirim ke Sentry sebagai rilis <code>aplikasikund@" + esc(CFG.APP_VERSION || "1.12.1") + "</code> — Anda tahu lebih dulu saat ada yang rusak."
+              : "Belum aktif — error di browser pengunjung tidak terpantau. Cara mengaktifkan (±10 menit): buat akun gratis di <b>sentry.io</b> → New project (platform: <i>JavaScript</i>) → salin <b>DSN</b> → tempel pada <code>SENTRY_DSN</code> di berkas <code>js/config.js</code> → unggah ke repo (deploy otomatis) → muat ulang dengan Ctrl+Shift+R.") + "</span></div></div>" +
+          '<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">' + badge(sentryOn) +
+            '<button class="btn btn--outline btn--sm" id="ops-sentry-test"><i class="fa-solid fa-satellite-dish"></i> Kirim error uji</button>' +
+          "</div>" +
+        "</div>" +
+        '<div class="backup-box__row">' +
+          '<div class="backup-box__info"><i class="fa-solid fa-chart-line"></i>' +
+            '<div><b>Analitik pengunjung (Umami / Plausible)</b><span>' + (analyticsOn
+              ? "Skrip dimuat dari <code>" + esc(CFG.ANALYTICS_SRC) + "</code> — ramah privasi, tanpa cookie pihak ketiga."
+              : "Belum aktif (opsional) — kunjungan tidak dihitung. Isi <code>ANALYTICS_SRC</code> &amp; <code>ANALYTICS_WEBSITE_ID</code> pada js/config.js; contoh ada di komentar berkas itu.") + "</span></div></div>" +
+          badge(analyticsOn) +
+        "</div>" +
+        '<div class="backup-box__row">' +
+          '<div class="backup-box__info"><i class="fa-solid fa-database"></i>' +
+            '<div><b>Cadangan mingguan otomatis — GitHub Actions</b><span>pg_dump seluruh database setiap <b>Minggu 08.00 WIB</b> + berkas skema terpisah; tersimpan sebagai artifact repo dengan retensi <b>90 hari</b>, lengkap ringkasan isi (jumlah tabel &amp; data) pada halaman run. Aktivasi sekali saja (±5 menit):</span>' +
+              '<ol style="margin:8px 0 0;padding-left:20px;display:grid;gap:6px;font-size:.85rem">' +
+                '<li><b>Salin URI database</b> — Supabase Dashboard → <b>Connect</b> → <b>Session pooler</b> → ganti <code>[YOUR-PASSWORD]</code> dengan password asli. <i>Wajib pooler (bukan koneksi langsung <code>db.…supabase.co</code>): koneksi langsung kini IPv6 dan runner GitHub tidak mendukung IPv6.</i></li>' +
+                '<li><b>Simpan secret GitHub</b> — repo → Settings → Secrets and variables → Actions → New repository secret → Nama: <code>SUPABASE_DB_URL</code>, isi URI tadi.</li>' +
+                '<li><b>Uji sekali</b> — tab Actions → "Backup Database" → <b>Run workflow</b> → artifact <i>cadangan-database-…</i> muncul = aktif. Setelah itu backup berjalan sendiri tiap minggu.</li>' +
+              "</ol>" +
+            "</div></div>" +
+          '<span class="hint" style="font-size:.78rem">Status: cek tab Actions repo (run mingguan &amp; artifact terbaru)</span>' +
+        "</div>" +
+        '<div class="backup-box__row">' +
+          '<div class="backup-box__info"><i class="fa-solid fa-tower-broadcast"></i>' +
+            '<div><b>Pantau situs online — uptime</b><span>Buat monitor gratis di <b>uptimerobot.com</b>: Add New Monitor → HTTP(s) → alamat beranda situs Anda → interval 5 menit. Bila situs turun, Anda menerima email/alert. Opsional, tetapi melengkapi pemantauan.</span></div></div>' +
+        "</div>" +
+        '<div class="a-note"><i class="fa-solid fa-shield-halved"></i><div><b>Drill pemulihan kuartalan (docs/DR-BCP.md):</b> unduh artifact cadangan terbaru di tab Actions, pulihkan ke <i>project Supabase uji</i>, pastikan jumlah tabel &amp; baris cocok. Cadangan yang belum pernah diuji pulihkan belum bisa disebut cadangan.</div></div>' +
+      "</div>");
+    document.getElementById("ops-sentry-test").addEventListener("click", function () {
+      if (window.Sentry && typeof window.Sentry.captureMessage === "function") {
+        try { window.Sentry.captureMessage("Uji pemantauan Aplikasiku.nd — aman diabaikan", "info"); } catch (e) { /* abaikan */ }
+        UI.toast("success", "Error uji terkirim", "Buka sentry.io → Issues: event muncul dalam ±30 detik. Tidak ada pengunjung yang terganggu.");
+      } else {
+        UI.toast("warning", "Pemantauan belum aktif", "Isi SENTRY_DSN pada js/config.js, unggah ke repo, lalu muat ulang halaman (Ctrl+Shift+R) dan ulangi uji ini.");
+      }
+    });
+  }
+
+  /* ---- Tab 8: Tim Admin (v1.12) ----
+     Daftar admin + peran. Superadmin: tambah lewat email (pengguna
+     harus sudah mendaftar akun di halaman login), ubah peran
+     (superadmin/editor), hapus. Editor: hanya dapat melihat.
+     Penjagaan sebenarnya di RPC + RLS (sql/peningkatan-v1.12.sql). */
+  function renderTabTim(body) {
+    var saya = AD.user || {};
+    var superUser = AD.isSuper();
+    body.innerHTML = h.panel("Tim Admin",
+      superUser ? '<button class="btn btn--primary btn--sm" id="tim-add"><i class="fa-solid fa-user-plus"></i> Tambah Admin</button>' : "",
+      '<div class="a-note"><i class="fa-solid fa-user-shield"></i><div><b>Peran:</b> <b>Superadmin</b> — kuasa penuh termasuk menghapus data, pengaturan website, dan tim admin. <b>Editor</b> — menambah/mengubah kategori, aplikasi, prospek, konten, dan artikel, tetapi tidak dapat menghapus data maupun mengubah pengaturan. Perubahan di sini dijaga juga oleh kebijakan database (RLS), bukan hanya tampilan. Minimal harus tetap ada satu superadmin.</div></div>' +
+      '<ul class="tim-list" id="tim-list"><li><div class="skeleton" style="height:34px;width:100%"></div></li></ul>' +
+      (superUser ? "" : '<div class="a-note" style="margin-top:12px"><i class="fa-solid fa-circle-info"></i><div>Anda masuk sebagai <b>editor</b> — daftar di atas bersifat baca-saja. Minta superadmin untuk perubahan tim.</div></div>'));
+    loadTim();
+    function loadTim() {
+      DB.getAdmins().then(function (list) {
+        var ul = document.getElementById("tim-list");
+        if (!ul) return;
+        if (!(list || []).length) {
+          ul.innerHTML = '<li><span class="muted">Belum ada data admin. Pastikan SQL v1.12 sudah dijalankan di Supabase.</span></li>';
+          return;
+        }
+        ul.innerHTML = list.map(function (a) {
+          var isSaya = String(a.user_id) === String(saya.id) || String(a.email).toLowerCase() === String(saya.email || "").toLowerCase();
+          return "<li data-uid='" + esc(a.user_id) + "'>" +
+            '<span class="tim-mail">' + esc(a.email || "-") + (isSaya ? ' <span class="muted" style="font-weight:500">(Anda)</span>' : "") +
+            '<span class="a-user__role a-user__role--' + esc(a.role) + '">' + (a.role === "superadmin" ? "Superadmin" : "Editor") + "</span></span>" +
+            '<span class="muted" style="font-size:.78rem">sejak ' + UI.fmtDate(a.created_at) + "</span>" +
+            (superUser && !isSaya
+              ? h.selectHTML("tim-role-" + esc(a.user_id), [{ v: "superadmin", t: "Superadmin" }, { v: "editor", t: "Editor" }], a.role) +
+                '<button class="icon-btn icon-btn--danger" data-tim-del="' + esc(a.user_id) + '" title="Hapus admin"><i class="fa-solid fa-trash"></i></button>'
+              : "") +
+            "</li>";
+        }).join("");
+        if (!superUser) return;
+        ul.querySelectorAll("[data-tim-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            UI.confirmModal({ title: "Hapus admin ini?", message: "Akun akan kehilangan akses dashboard admin (akun login-nya tetap ada).", yesLabel: "Hapus", danger: true }).then(function (ok) {
+              if (!ok) return;
+              DB.removeAdmin(b.dataset.timDel).then(function () {
+                UI.toast("success", "Admin dihapus"); loadTim();
+              }).catch(function (e) { h.errToast(e); });
+            });
+          });
+        });
+        ul.querySelectorAll("select[id^='tim-role-']").forEach(function (sel) {
+          sel.addEventListener("change", function () {
+            var li = sel.closest("li");
+            DB.setAdminRole(li.dataset.uid, sel.value).then(function () {
+              UI.toast("success", "Peran diperbarui", sel.value === "superadmin" ? "Kini superadmin." : "Kini editor.");
+              loadTim();
+            }).catch(function (e) { h.errToast(e); loadTim(); });
+          });
+        });
+      }).catch(function (e) {
+        var ul = document.getElementById("tim-list");
+        if (ul) ul.innerHTML = '<li><span class="muted">Gagal memuat daftar admin — jalankan <code>sql/peningkatan-v1.12.sql</code> pada Supabase (Mode Demo memuat data contoh).</span></li>';
+        h.errToast(e);
+      });
+    }
+    var addBtn = document.getElementById("tim-add");
+    if (addBtn) addBtn.addEventListener("click", function () {
+      h.openFormModal({
+        title: "Tambah Admin",
+        body: h.field("Email akun *", h.inp("tim-email", "", "email", "nama@domain.com", true), false, "Pengguna harus sudah mendaftar akun di halaman login (bisa mendaftar lalu tidak dipakai).") +
+          h.field("Peran", h.selectHTML("tim-new-role", [{ v: "editor", t: "Editor" }, { v: "superadmin", t: "Superadmin" }], "editor")),
+        onSave: function (form, done) {
+          var email = form.querySelector("#tim-email").value.trim();
+          var role = form.querySelector("#tim-new-role").value;
+          if (!email) { UI.toast("warning", "Email kosong"); return done(false); }
+          DB.addAdminByEmail(email, role).then(function () {
+            UI.toast("success", "Admin ditambahkan", email + " kini dapat masuk dashboard sebagai " + (role === "superadmin" ? "superadmin" : "editor") + ".");
+            done(); loadTim();
+          }).catch(function (e) { h.errToast(e); });
+        }
+      });
+    });
+  }
+
+  AD.registerSection("pengaturan", { title: "Pengaturan Website", icon: "fa-gear", render: renderPengaturan, order: 80 });
 })();

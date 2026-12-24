@@ -8,10 +8,11 @@ const { defineConfig } = require("@playwright/test");
 
 module.exports = defineConfig({
   testDir: "tests",
-  timeout: 30000,
+  timeout: 90000, /* CDN font/supabase-js di jaringan lambat dapat menunda domcontentloaded */
+  navigationTimeout: 90000,
   expect: { timeout: 10000 },
-  fullyParallel: true,
-  retries: process.env.CI ? 1 : 0,
+  workers: 1, /* satu server http kecil — uji berurutan agar stabil & deterministik */
+  retries: process.env.CI ? 2 : 1, /* jaringan lokal/CI kadang tercekat — retry mencegah hasil palsu */
   use: {
     baseURL: "http://localhost:8901",
     headless: true,

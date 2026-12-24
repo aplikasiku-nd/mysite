@@ -574,9 +574,11 @@ insert into public.website_settings (setting_key, setting_value) values
   ('tiktok', 'https://tiktok.com/@aplikasiku.nd'),
   ('youtube', 'https://youtube.com/@aplikasiku.nd'),
   ('seo_title', 'Aplikasiku.nd — Katalog Aplikasi Digital untuk Bisnis, Sekolah & Organisasi'),
-  ('seo_description', 'Katalog aplikasi digital profesional: HRMS, keuangan, sekolah, CRM, administrasi, hingga sistem custom. Konsultasi gratis, kerja jadi lebih mudah.'),
-  ('stats_users', '1500'),
-  ('stats_projects', '120')
+  ('seo_description', 'Katalog aplikasi digital profesional: HRMS, keuangan, sekolah, CRM, administrasi, hingga sistem custom. Konsultasi gratis, kerja jadi lebih mudah.')
+  -- v1.11: kunci stats_users / stats_projects dihapus dari seed —
+  -- statistik beranda dihitung otomatis dari katalog (js/page-home.js).
+  -- Kunci lama yang tersisa di database hanya tidak terpakai (tidak
+  -- berbahaya); boleh dihapus lewat Table Editor bila ingin rapi.
 on conflict (setting_key) do nothing;
 
 insert into public.faqs (question, answer) values

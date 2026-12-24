@@ -1,0 +1,9 @@
+# Dependensi & artefak pengujian (tidak di-deploy ke hosting)
+node_modules/
+test-results/
+playwright-report/
+.cache/
+
+# Sistem operasi
+.DS_Store
+Thumbs.db

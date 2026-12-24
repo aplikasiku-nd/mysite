@@ -1,6 +1,7 @@
 /* ============================================================
-   APLIKASIKU.ND — js/admin-apps.js (v1.5 — standardisasi Tingkat 2)
-   Seksi Manajemen Aplikasi: tabel, pencarian, unggulan, CRUD.
+   APLIKASIKU.ND — js/admin-apps.js (v1.9)
+   Seksi Manajemen Aplikasi: tabel, pencarian, unggulan, CRUD,
+   EKSPOR CSV (v1.9 — seluruh baris sesuai filter aktif).
    Perbaikan v1.5:
    - Tabrakan ID #f-demo (input URL vs checkbox "Data Contoh") —
      checkbox kini #f-demo-flag. Dulu querySelector("#f-demo").checked
@@ -21,15 +22,59 @@
   var PRICING = AD.constants.PRICING;
   var STATUS_APP = AD.constants.STATUS_APP;
   var esc = UI.esc;
-  var APP_STATE = { search: "", cats: [] };
+  var APP_STATE = { search: "", cats: [], apps: [] };
+
+  /* ---------- Ekspor CSV Aplikasi (v1.9) ----------
+     Menyusun header + baris untuk seluruh aplikasi yang cocok dengan
+     pencarian aktif (bukan hanya yang terlihat di layar). Dipisah
+     sebagai fungsi murni agar dapat diuji Playwright tanpa login. */
+  function buildAppsExportRows(apps, nameByCat) {
+    var CFG = window.APLIKASIKU_CONFIG || {};
+    var base = String(CFG.SITE_URL || "").replace(/\/+$/, "");
+    var header = ["Nama", "Kategori", "Status", "Tipe Harga", "Harga (Rp)", "Unggulan", "Demo Terpasang", "Data Contoh", "Dilihat", "Slug", "URL Publik", "Deskripsi Singkat", "Tanggal Dibuat"];
+    var rows = (apps || []).map(function (a) {
+      var url = base ? base + "/detail.html?id=" + a.slug : "detail.html?id=" + a.slug;
+      return [
+        a.name || "",
+        nameByCat[a.category_id] || "-",
+        a.status || "",
+        PRICING[a.pricing_type] || a.pricing_type || "",
+        Number(a.price) || 0,
+        a.is_featured ? "Ya" : "Tidak",
+        a.has_demo ? "Ya" : "Tidak",
+        a.demo ? "Ya" : "Tidak",
+        a.view_count || 0,
+        a.slug || "",
+        url,
+        a.short_description || "",
+        UI.fmtDate(a.created_at)
+      ];
+    });
+    return { header: header, rows: rows };
+  }
+  AD.buildAppsExportRows = buildAppsExportRows;
+
+  function exportApps() {
+    var q = APP_STATE.search.toLowerCase();
+    var apps = APP_STATE.apps.filter(function (a) {
+      return !q || (a.name || "").toLowerCase().indexOf(q) > -1;
+    });
+    if (!apps.length) { UI.toast("warning", "Tidak ada data", "Tidak ada aplikasi pada filter ini untuk diekspor."); return; }
+    var amap = {}; APP_STATE.cats.forEach(function (c) { amap[c.id] = c.name.split("(")[0].trim(); });
+    var built = buildAppsExportRows(apps, amap);
+    AD.exportCSV("aplikasi-aplikasikund-" + new Date().toISOString().slice(0, 10) + ".csv", built.header, built.rows);
+    UI.toast("success", "CSV diunduh", apps.length + " aplikasi diekspor sesuai filter aktif.");
+  }
 
   function renderAplikasi() {
     var el = document.getElementById("sec-aplikasi");
     el.innerHTML = h.panel("Daftar Aplikasi", '<div class="a-toolbar">' +
       '<div class="a-search"><i class="fa-solid fa-magnifying-glass"></i><input id="ap-search" placeholder="Cari nama aplikasi..."></div>' +
+      '<button type="button" class="btn btn--outline btn--sm" id="ap-export" title="Unduh seluruh aplikasi sesuai pencarian aktif sebagai berkas CSV"><i class="fa-solid fa-file-csv"></i> Ekspor CSV</button>' +
       '<button class="btn btn--primary btn--sm" id="ap-add"><i class="fa-solid fa-plus"></i> Tambah Aplikasi</button></div>',
       '<div class="table-wrap" id="ap-table"></div>');
     document.getElementById("ap-add").addEventListener("click", function () { aplikasiModal(null); });
+    document.getElementById("ap-export").addEventListener("click", exportApps);
     var deb;
     document.getElementById("ap-search").addEventListener("input", function (e) {
       clearTimeout(deb);
@@ -41,6 +86,7 @@
     function loadAplikasi() {
       DB.getApplications({ limit: 500 }).then(function (r) {
         var apps = r.items || r;
+        APP_STATE.apps = apps; /* untuk ekspor CSV (bukan hanya tampilan) */
         var q = APP_STATE.search.toLowerCase();
         if (q) apps = apps.filter(function (a) { return (a.name || "").toLowerCase().indexOf(q) > -1; });
         var amap = {}; APP_STATE.cats.forEach(function (c) { amap[c.id] = c.name.split("(")[0].trim(); });
@@ -76,6 +122,7 @@
           });
           el.querySelectorAll("[data-del]").forEach(function (b) {
             b.addEventListener("click", function () {
+              if (!AD.guardDelete("aplikasi")) return;
               var a = apps.find(function (x) { return x.id === b.dataset.del; });
               UI.confirmModal({ title: "Hapus aplikasi?", message: '"' + a.name + '" akan dihapus permanen dari katalog.', yesLabel: "Hapus", danger: true }).then(function (ok) {
                 if (!ok) return;
@@ -305,5 +352,5 @@
     });
   }
 
-  AD.registerSection("aplikasi", { title: "Manajemen Aplikasi", icon: "fa-cubes", render: renderAplikasi });
+  AD.registerSection("aplikasi", { title: "Manajemen Aplikasi", icon: "fa-cubes", render: renderAplikasi, order: 30 });
 })();

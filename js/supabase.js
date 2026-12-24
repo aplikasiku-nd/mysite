@@ -85,9 +85,12 @@
         var db = JSON.parse(raw);
         // migrasi ringan bila struktur lama kurang tabel
         var seed = window.DEMO_DATA || {};
-        ["categories", "applications", "app_demos", "inquiries", "follow_ups", "testimonials", "faqs", "posts"].forEach(function (t) {
+        ["categories", "applications", "app_demos", "inquiries", "follow_ups", "testimonials", "faqs", "posts", "notifications", "monthly_summaries", "admins", "audit_log"].forEach(function (t) {
           if (!Array.isArray(db[t])) db[t] = clone(seed[t] || []);
         });
+        /* backfill v1.12: approved testimoni & due_at follow-up lama */
+        db.testimonials.forEach(function (t) { if (typeof t.approved === "undefined") t.approved = true; });
+        db.follow_ups.forEach(function (f) { if (typeof f.due_at === "undefined") f.due_at = null; });
         /* backfill bendera demo untuk data lama yang belum punya has_demo */
         var seedApps = {};
         (seed.applications || []).forEach(function (a) { seedApps[a.id] = a; });
@@ -103,7 +106,7 @@
     } catch (e) { /* korup -> reseed */ }
     var fresh = {};
     var d = window.DEMO_DATA || {};
-    ["categories", "applications", "app_demos", "inquiries", "follow_ups", "testimonials", "faqs", "posts"].forEach(function (t) {
+    ["categories", "applications", "app_demos", "inquiries", "follow_ups", "testimonials", "faqs", "posts", "notifications", "monthly_summaries", "admins", "audit_log"].forEach(function (t) {
       fresh[t] = clone(d[t] || []);
     });
     fresh.website_settings = {};
@@ -114,6 +117,27 @@
   function demoSave(db) {
     try { localStorage.setItem(LS_KEY, JSON.stringify(db)); }
     catch (e) { console.warn("Gagal menyimpan data demo (localStorage penuh?)", e); }
+  }
+
+  /* v1.12 — jejak audit Mode Demo (padanan trigger audit_log di
+     Supabase): dicatat untuk tabel data penting, bukan notifikasi. */
+  var AUDIT_TABLES = { categories: 1, applications: 1, inquiries: 1, follow_ups: 1, testimonials: 1, faqs: 1, posts: 1, website_settings: 1, admins: 1 };
+  function demoLabel(row) {
+    if (!row || typeof row !== "object") return "";
+    return String(row.name || row.full_name || row.title || row.question || row.customer_name || row.setting_key || row.note || "").slice(0, 120);
+  }
+  function demoAudit(db, action, table, row, changes, actorEmail) {
+    if (!AUDIT_TABLES[table]) return;
+    db.audit_log = db.audit_log || [];
+    db.audit_log.unshift({
+      id: uuid(), at: new Date().toISOString(),
+      actor_email: actorEmail || "admin@aplikasiku.nd",
+      action: action, table_name: table,
+      row_id: String((row && row.id) || ""), row_label: demoLabel(row),
+      changes: changes || {}
+    });
+    /* retensi demo: simpan 300 entri terakhir */
+    if (db.audit_log.length > 300) db.audit_log.length = 300;
   }
 
   function demoFilterApps(db, opt) {
@@ -145,6 +169,17 @@
     return { items: items, total: total, hasMore: opt.offset + items.length < total };
   }
 
+  /* ---------- Notifikasi lokal Mode Demo (v1.10) ----------
+     Menyuntikkan baris notifications setiap event bisnis penting:
+     inquiry baru masuk & prospek berubah menjadi Deal. Pada Mode
+     Supabase peran ini diambil alih trigger database (SQL). */
+  function demoPushNotification(db, row) {
+    var n = Object.assign({ id: uuid(), type: "sistem", title: "", message: "", link: "", icon: "fa-solid fa-bell", is_read: false, created_at: new Date().toISOString() }, row);
+    if (!Array.isArray(db.notifications)) db.notifications = [];
+    db.notifications.unshift(n);
+    return n;
+  }
+
   /* ---------- implementasi mode demo ---------- */
   var demoDB = {
     getSettings: function () {
@@ -153,7 +188,14 @@
     },
     saveSettings: function (obj) {
       var db = demoLoad();
-      Object.keys(obj || {}).forEach(function (k) { db.website_settings[k] = String(obj[k]); });
+      var before = {};
+      Object.keys(obj || {}).forEach(function (k) {
+        before[k] = db.website_settings[k];
+        db.website_settings[k] = String(obj[k]);
+      });
+      var changes = {};
+      Object.keys(before).forEach(function (k) { if (before[k] !== db.website_settings[k]) changes[k] = [before[k], db.website_settings[k]]; });
+      demoAudit(db, Object.keys(changes).length ? "update" : "insert", "website_settings", { id: "settings", setting_key: Object.keys(obj || {}).join(", ") }, changes);
       demoSave(db);
       return delay(80).then(function () { return true; });
     },
@@ -227,7 +269,14 @@
     createInquiry: function (data) {
       var db = demoLoad();
       var row = Object.assign({ id: uuid(), status: "Baru", created_at: new Date().toISOString() }, data);
-      db.inquiries.unshift(row); demoSave(db);
+      db.inquiries.unshift(row);
+      /* v1.10: notifikasi otomatis untuk inquiry baru */
+      demoPushNotification(db, {
+        type: "inquiry", title: "Permintaan konsultasi baru",
+        message: (row.full_name || "Pemohon") + (row.inquiry_type ? " — " + row.inquiry_type : ""),
+        link: "#/prospek", icon: "fa-solid fa-user-tie"
+      });
+      demoSave(db);
       return delay(160).then(function () { return row; });
     },
     getInquiries: function () {
@@ -244,14 +293,30 @@
     updateInquiry: function (id, patch) {
       var db = demoLoad();
       var row = db.inquiries.find(function (i) { return i.id === id; });
-      if (row) Object.assign(row, patch);
+      if (row) {
+        var changes = {};
+        Object.keys(patch || {}).forEach(function (k) { if (row[k] !== patch[k]) changes[k] = [row[k], patch[k]]; });
+        demoAudit(db, "update", "inquiries", row, changes);
+        var sebelum = row.status;
+        Object.assign(row, patch);
+        /* v1.10: notifikasi ketika prospek berubah menjadi Deal */
+        if (patch.status === "Deal" && sebelum !== "Deal") {
+          demoPushNotification(db, {
+            type: "deal", title: "Prospek Deal!",
+            message: (row.full_name || "Pemohon") + " resmi menjadi klien" + (row.inquiry_type ? " — " + row.inquiry_type : ""),
+            link: "#/prospek", icon: "fa-solid fa-handshake"
+          });
+        }
+      }
       demoSave(db);
       return delay(80).then(function () { return row || null; });
     },
     addFollowUp: function (data) {
       var db = demoLoad();
       var row = Object.assign({ id: uuid(), created_at: new Date().toISOString() }, data);
-      db.follow_ups.push(row); demoSave(db);
+      db.follow_ups.push(row);
+      demoAudit(db, "insert", "follow_ups", row, {});
+      demoSave(db);
       return delay(80).then(function () { return row; });
     },
     getFollowUps: function (inquiryId) {
@@ -263,7 +328,8 @@
     getTestimonials: function (activeOnly) {
       var db = demoLoad();
       var list = clone(db.testimonials);
-      if (activeOnly) list = list.filter(function (t) { return t.is_active; });
+      /* v1.12: publik hanya melihat yang sudah dimoderasi (approved) */
+      if (activeOnly) list = list.filter(function (t) { return t.is_active && t.approved !== false; });
       return delay(80).then(function () { return list; });
     },
     getFaqs: function (activeOnly) {
@@ -297,19 +363,180 @@
     upsertRow: function (table, row) {
       var db = demoLoad();
       var now = new Date().toISOString();
-      if (!row.id) { row.id = uuid(); row.created_at = now; }
+      var isNew = false;
+      if (!row.id) { row.id = uuid(); row.created_at = now; isNew = true; }
       row.updated_at = now;
       var i = db[table].findIndex(function (r) { return r.id === row.id; });
-      if (i > -1) db[table][i] = Object.assign({}, db[table][i], row);
-      else db[table].unshift(row);
+      var changes = {};
+      if (i > -1) {
+        Object.keys(row).forEach(function (k) { if (db[table][i][k] !== row[k]) changes[k] = [db[table][i][k], row[k]]; });
+        db[table][i] = Object.assign({}, db[table][i], row);
+      } else db[table].unshift(row);
+      demoAudit(db, isNew ? "insert" : "update", table, row, changes);
       demoSave(db);
       return delay(90).then(function () { return clone(db[table].find(function (r) { return r.id === row.id; })); });
     },
     deleteRow: function (table, id) {
       var db = demoLoad();
+      var hilang = (db[table] || []).find(function (r) { return r.id === id; });
       db[table] = db[table].filter(function (r) { return r.id !== id; });
+      demoAudit(db, "delete", table, hilang || { id: id }, {});
       demoSave(db);
       return delay(70).then(function () { return true; });
+    },
+    /* ---------- Realtime & Cadangan (v1.9) ---------- */
+    /* Mode Demo tidak punya server: tidak ada notifikasi perubahan
+       dari luar. Kembalikan null agar dashboard otomatis memakai
+       polling sebagai gantinya. */
+    subscribeRealtime: function () { return null; },
+    unsubscribeRealtime: function () { /* tidak ada */ },
+    /* Baca utuh satu tabel (dipakai fitur Cadangan JSON). */
+    fetchTable: function (table) {
+      var db = demoLoad();
+      return delay(40).then(function () { return clone(db[table] || []); });
+    },
+    /* ---------- Notifikasi (v1.10) ---------- */
+    getNotifications: function (opt) {
+      opt = opt || {};
+      var db = demoLoad();
+      var list = clone(db.notifications || []);
+      list.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+      if (opt.limit) list = list.slice(0, opt.limit);
+      return delay(60).then(function () { return list; });
+    },
+    getUnreadCount: function () {
+      var db = demoLoad();
+      return delay(40).then(function () { return (db.notifications || []).filter(function (n) { return !n.is_read; }).length; });
+    },
+    createNotification: function (row) {
+      var db = demoLoad();
+      var n = demoPushNotification(db, row);
+      demoSave(db);
+      return delay(60).then(function () { return clone(n); });
+    },
+    markNotificationRead: function (id) {
+      var db = demoLoad();
+      var n = db.notifications.find(function (x) { return x.id === id; });
+      if (n) n.is_read = true;
+      demoSave(db);
+      return delay(50).then(function () { return true; });
+    },
+    markAllNotificationsRead: function () {
+      var db = demoLoad();
+      (db.notifications || []).forEach(function (n) { n.is_read = true; });
+      demoSave(db);
+      return delay(60).then(function () { return true; });
+    },
+    deleteNotification: function (id) {
+      var db = demoLoad();
+      db.notifications = (db.notifications || []).filter(function (x) { return x.id !== id; });
+      demoSave(db);
+      return delay(50).then(function () { return true; });
+    },
+    deleteReadNotifications: function () {
+      var db = demoLoad();
+      var before = (db.notifications || []).length;
+      db.notifications = (db.notifications || []).filter(function (x) { return !x.is_read; });
+      demoSave(db);
+      return delay(60).then(function () { return before - db.notifications.length; });
+    },
+    /* ---------- Ringkasan bulanan (v1.10) ---------- */
+    getMonthlySummaries: function () {
+      var db = demoLoad();
+      var list = clone(db.monthly_summaries || []);
+      list.sort(function (a, b) { return String(b.period).localeCompare(String(a.period)); });
+      return delay(80).then(function () { return list; });
+    },
+    upsertMonthlySummary: function (row) {
+      var db = demoLoad();
+      if (!Array.isArray(db.monthly_summaries)) db.monthly_summaries = [];
+      var i = db.monthly_summaries.findIndex(function (r) { return r.period === row.period; });
+      var now = new Date().toISOString();
+      row.generated_at = now;
+      if (i > -1) { db.monthly_summaries[i] = Object.assign({}, db.monthly_summaries[i], row); }
+      else { row.id = uuid(); row.created_at = now; db.monthly_summaries.unshift(row); }
+      demoSave(db);
+      return delay(80).then(function () { return clone(db.monthly_summaries.find(function (r) { return r.period === row.period; })); });
+    },
+    /* ---------- v1.12: testimoni publik + moderasi ---------- */
+    submitTestimonial: function (row) {
+      var db = demoLoad();
+      var t = Object.assign({
+        id: uuid(), rating: 5, is_active: true, approved: false,
+        organization: "", created_at: new Date().toISOString()
+      }, row);
+      db.testimonials.unshift(t);
+      demoAudit(db, "insert", "testimonials", t, {}, "(publik)");
+      demoSave(db);
+      return delay(90).then(function () { return clone(t); });
+    },
+    /* ---------- v1.12: log aktivitas ---------- */
+    getAuditLog: function (opt) {
+      opt = opt || {};
+      var db = demoLoad();
+      var list = clone(db.audit_log || []);
+      list.sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+      if (opt.limit) list = list.slice(0, opt.limit);
+      return delay(60).then(function () { return list; });
+    },
+    purgeAudit: function (days) {
+      var db = demoLoad();
+      var batas = Date.now() - (days || 90) * 86400000;
+      var sisa = db.audit_log || [];
+      var n = sisa.length;
+      db.audit_log = sisa.filter(function (a) { return new Date(a.at).getTime() >= batas; });
+      n = n - db.audit_log.length;
+      demoSave(db);
+      return delay(70).then(function () { return n; });
+    },
+    /* ---------- v1.12: tim admin ---------- */
+    getAdmins: function () {
+      var db = demoLoad();
+      return delay(60).then(function () { return clone(db.admins || []); });
+    },
+    getMyRole: function (uid, email) {
+      var db = demoLoad();
+      var me = (db.admins || []).find(function (a) {
+        return (uid && a.user_id === uid) || (email && a.email === email);
+      });
+      return delay(40).then(function () { return (me && me.role) || "editor"; });
+    },
+    setAdminRole: function (uid, role) {
+      var db = demoLoad();
+      var me = (db.admins || []).find(function (a) { return a.user_id === uid; });
+      if (!me) throw new Error("Admin tidak ditemukan.");
+      if (role === "editor") {
+        var saya = (db.admins || []).find(function (a) { return a.email === "admin@aplikasiku.nd"; });
+        var superLain = (db.admins || []).filter(function (a) { return a.role === "superadmin" && a.user_id !== uid; });
+        if (me.role === "superadmin" && !superLain.length) throw new Error("Harus tetap ada minimal satu superadmin.");
+        if (saya && saya.user_id === uid) throw new Error("Anda tidak dapat menurunkan peran diri sendiri.");
+      }
+      var lama = me.role;
+      me.role = role;
+      demoAudit(db, "update", "admins", me, { role: [lama, role] });
+      demoSave(db);
+      return delay(70).then(function () { return "OK"; });
+    },
+    addAdminByEmail: function (email, role) {
+      var db = demoLoad();
+      email = String(email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error("Email tidak valid.");
+      if ((db.admins || []).some(function (a) { return a.email.toLowerCase() === email; })) throw new Error("Pengguna ini sudah menjadi admin.");
+      var t = { user_id: "adm-" + uuid().slice(0, 8), email: email, role: role === "superadmin" ? "superadmin" : "editor", created_at: new Date().toISOString() };
+      db.admins.push(t);
+      demoAudit(db, "insert", "admins", t, {});
+      demoSave(db);
+      return delay(70).then(function () { return "OK"; });
+    },
+    removeAdmin: function (uid) {
+      var db = demoLoad();
+      if ((db.admins || []).length <= 1) throw new Error("Tidak boleh menghapus admin terakhir.");
+      var t = (db.admins || []).find(function (a) { return a.user_id === uid; });
+      if (t && t.role === "superadmin" && db.admins.filter(function (a) { return a.role === "superadmin"; }).length <= 1) throw new Error("Harus tetap ada minimal satu superadmin.");
+      db.admins = db.admins.filter(function (a) { return a.user_id !== uid; });
+      demoAudit(db, "delete", "admins", t || { id: uid }, {});
+      demoSave(db);
+      return delay(70).then(function () { return "OK"; });
     }
   };
 
@@ -509,7 +736,8 @@
     },
     getTestimonials: function (activeOnly) {
       var q = sb.from("testimonials").select("*").order("created_at", { ascending: false });
-      if (activeOnly) q = q.eq("is_active", true);
+      /* v1.12: tampilan publik hanya testimoni aktif + sudah dimoderasi */
+      if (activeOnly) q = q.eq("is_active", true).eq("approved", true);
       return q.then(function (r) { if (r.error) throw r.error; return r.data || []; });
     },
     getFaqs: function (activeOnly) {
@@ -545,6 +773,136 @@
     },
     deleteRow: function (table, id) {
       return sb.from(table).delete().eq("id", id).then(function (r) { if (r.error) throw r.error; return true; });
+    },
+    /* ---------- Realtime (v1.9) ----------
+       Berlangganan perubahan postgres_changes untuk daftar tabel —
+       dipakai dashboard agar statistik grafik mengikuti data REALTIME.
+       Syarat di sisi database (sql/realtime-dashboard.sql):
+       tabel wajib ditambahkan ke publication supabase_realtime, dan
+       karena notifikasi menghormati RLS, hanya admin yang benar-benar
+       menerima event baris inquiries/follow_ups.
+       Mengembalikan channel (untuk unsubscribeRealtime) atau null bila
+       pustaka realtime tidak tersedia.
+       v1.10: nama channel dibuat UNIK setiap pemanggilan — beberapa
+       modul (dashboard, pusat notifikasi) berlangganan bersamaan dan
+       channel bertopik sama tidak boleh dibuat ganda di supabase-js. */
+    subscribeRealtime: function (tables, onChange, onStatus) {
+      if (!sb.channel || !sb.removeChannel) return null;
+      var ch = sb.channel("apknd-admin-live-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+      (tables || ["inquiries", "applications", "categories", "testimonials", "faqs", "posts"]).forEach(function (t) {
+        ch = ch.on("postgres_changes", { event: "*", schema: "public", table: t }, function () { onChange(t); });
+      });
+      ch.subscribe(function (status) { if (onStatus) onStatus(status); });
+      return ch;
+    },
+    unsubscribeRealtime: function (ch) {
+      if (ch && sb.removeChannel) sb.removeChannel(ch);
+    },
+    /* ---------- Cadangan JSON (v1.9) ----------
+       Baca utuh satu tabel (RLS tetap berlaku: admin hanya menerima
+       baris yang boleh ia lihat). */
+    fetchTable: function (table) {
+      return sb.from(table).select("*").then(function (r) {
+        if (r.error) throw r.error;
+        return r.data || [];
+      });
+    },
+    /* ---------- Notifikasi (v1.10) ----------
+       Pusat notifikasi dashboard. Pada Mode Supabase baris notifikasi
+       dibuat oleh TRIGGER database (sql/notifikasi-ringkasan.sql)
+       sehingga tetap tercatat meski dashboard sedang ditutup; realtime
+       mengantarkan baris baru ke lonceng tanpa memuat ulang. */
+    getNotifications: function (opt) {
+      opt = opt || {};
+      var q = sb.from("notifications").select("*").order("created_at", { ascending: false });
+      if (opt.limit) q = q.limit(opt.limit);
+      return q.then(function (r) { if (r.error) throw r.error; return r.data || []; });
+    },
+    getUnreadCount: function () {
+      return sb.from("notifications").select("id", { count: "exact", head: true }).eq("is_read", false)
+        .then(function (r) { if (r.error) throw r.error; return r.count || 0; });
+    },
+    createNotification: function (row) {
+      return sb.from("notifications").insert(row).select().single()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    markNotificationRead: function (id) {
+      return sb.from("notifications").update({ is_read: true }).eq("id", id)
+        .then(function (r) { if (r.error) throw r.error; return true; });
+    },
+    markAllNotificationsRead: function () {
+      return sb.from("notifications").update({ is_read: true }).eq("is_read", false)
+        .then(function (r) { if (r.error) throw r.error; return true; });
+    },
+    deleteNotification: function (id) {
+      return sb.from("notifications").delete().eq("id", id)
+        .then(function (r) { if (r.error) throw r.error; return true; });
+    },
+    deleteReadNotifications: function () {
+      return sb.from("notifications").delete().eq("is_read", true)
+        .then(function (r) { if (r.error) throw r.error; return true; });
+    },
+    /* ---------- Ringkasan bulanan (v1.10) ----------
+       Perhitungan ringkasan dilakukan di klien dari data inquiries /
+       applications / follow_ups, lalu disimpan sebagai snapshot —
+       sehingga tetap tersedia walau sumber data lama dipindah/retensi. */
+    getMonthlySummaries: function () {
+      return sb.from("monthly_summaries").select("*").order("period", { ascending: false })
+        .then(function (r) { if (r.error) throw r.error; return r.data || []; });
+    },
+    upsertMonthlySummary: function (row) {
+      var r2 = Object.assign({}, row);
+      delete r2.id;
+      r2.generated_at = new Date().toISOString();
+      return sb.from("monthly_summaries").upsert(r2, { onConflict: "period" }).select().single()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    /* ---------- v1.12: testimoni publik + moderasi ----------
+       Kiriman publik dipaksa approved=false oleh kebijakan RLS
+       (sql/peningkatan-v1.12.sql) — moderasi admin di seksi Konten. */
+    submitTestimonial: function (row) {
+      var ins = {
+        customer_name: String(row.customer_name || "").trim(),
+        organization: String(row.organization || "").trim(),
+        content: String(row.content || "").trim(),
+        rating: Math.min(5, Math.max(1, Number(row.rating) || 5)),
+        is_active: true,
+        approved: false
+      };
+      return sb.from("testimonials").insert(ins).select().single()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    /* ---------- v1.12: log aktivitas ---------- */
+    getAuditLog: function (opt) {
+      opt = opt || {};
+      var q = sb.from("audit_log").select("*").order("at", { ascending: false });
+      if (opt.limit) q = q.limit(opt.limit);
+      return q.then(function (r) { if (r.error) throw r.error; return r.data || []; });
+    },
+    purgeAudit: function (days) {
+      return sb.rpc("apknd_purge_audit", { p_days: days || 90 })
+        .then(function (r) { if (r.error) throw r.error; return r.data || 0; });
+    },
+    /* ---------- v1.12: tim admin ---------- */
+    getAdmins: function () {
+      return sb.rpc("apknd_list_admins")
+        .then(function (r) { if (r.error) throw r.error; return r.data || []; });
+    },
+    getMyRole: function (uid) {
+      return sb.from("admins").select("role").eq("user_id", uid).maybeSingle()
+        .then(function (r) { if (r.error) throw r.error; return (r.data && r.data.role) || "editor"; });
+    },
+    setAdminRole: function (uid, role) {
+      return sb.rpc("apknd_set_admin_role", { p_user_id: uid, p_role: role })
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    addAdminByEmail: function (email, role) {
+      return sb.rpc("apknd_add_admin", { p_email: email, p_role: role })
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    removeAdmin: function (uid) {
+      return sb.rpc("apknd_remove_admin", { p_user_id: uid })
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
     }
   };
 

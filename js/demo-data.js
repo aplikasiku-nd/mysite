@@ -22,8 +22,9 @@ window.DEMO_SETTINGS = {
   youtube: "https://youtube.com/@aplikasiku.nd",
   seo_title: "Aplikasiku.nd — Katalog Aplikasi Digital untuk Bisnis, Sekolah & Organisasi",
   seo_description: "Katalog aplikasi digital profesional: HRMS, keuangan, sekolah, CRM, administrasi, hingga sistem custom. Konsultasi gratis, kerja jadi lebih mudah.",
-  stats_users: "1500",
-  stats_projects: "120",
+  /* v1.11: stats_users / stats_projects DIHAPUS — angka statistik
+     beranda kini dihitung otomatis dari katalog nyata (jujur),
+     lihat js/page-home.js. */
   /* --- v1.1: identitas brand, tema warna, SEO (dikelola dari
      Admin > Pengaturan Website). Nilai kosong = pakai bawaan. --- */
   logo_url: "",
@@ -218,9 +219,10 @@ window.DEMO_FAQS = [
 ];
 
 window.DEMO_TESTIMONIALS = [
-  { id: "testi-1", customer_name: "Ahmad Fauzi", organization: "SMK Nusantara (data contoh)", content: "Sistem Manajemen Sekolah memangkas pekerjaan operator kami. Rekap SPP yang biasanya butuh berhari-hari kini selesai dalam satu sore. Orang tua juga lebih mudah memantau tagihan.", rating: 5, is_active: true, created_at: "2025-09-10T08:00:00Z" },
-  { id: "testi-2", customer_name: "Rina Kartika", organization: "CV Berkah Jaya (data contoh)", content: "CRM dan Sistem Pendaftaran membuat tim sales jadi disiplin. Semua leads tercatat dan follow-up terjadwal. Dalam dua bulan konversi kami naik cukup signifikan.", rating: 5, is_active: true, created_at: "2025-11-02T08:00:00Z" },
-  { id: "testi-3", customer_name: "Drs. Hendra Wijaya", organization: "Yayasan Cerdas Bangsa (data contoh)", content: "Proses konsultasinya cepat dan jelas. Aplikasi kepegawaian disesuaikan dengan struktur yayasan kami, dan tim selalu responsif ketika kami butuh bantuan.", rating: 4, is_active: true, created_at: "2026-01-20T08:00:00Z" }
+  { id: "testi-1", customer_name: "Ahmad Fauzi", organization: "SMK Nusantara (data contoh)", content: "Sistem Manajemen Sekolah memangkas pekerjaan operator kami. Rekap SPP yang biasanya butuh berhari-hari kini selesai dalam satu sore. Orang tua juga lebih mudah memantau tagihan.", rating: 5, is_active: true, approved: true, created_at: "2025-09-10T08:00:00Z" },
+  { id: "testi-2", customer_name: "Rina Kartika", organization: "CV Berkah Jaya (data contoh)", content: "CRM dan Sistem Pendaftaran membuat tim sales jadi disiplin. Semua leads tercatat dan follow-up terjadwal. Dalam dua bulan konversi kami naik cukup signifikan.", rating: 5, is_active: true, approved: true, created_at: "2025-11-02T08:00:00Z" },
+  { id: "testi-3", customer_name: "Drs. Hendra Wijaya", organization: "Yayasan Cerdas Bangsa (data contoh)", content: "Proses konsultasinya cepat dan jelas. Aplikasi kepegawaian disesuaikan dengan struktur yayasan kami, dan tim selalu responsif ketika kami butuh bantuan.", rating: 4, is_active: true, approved: true, created_at: "2026-01-20T08:00:00Z" },
+  { id: "testi-4", customer_name: "Budi Santoso", organization: "Koperasi Sejahtera (data contoh)", content: "Website koperasi kami selesai tepat waktu dan anggota semakin mudah membayar iuran. Terima kasih tim Aplikasiku.nd!", rating: 5, is_active: true, approved: false, created_at: "2026-12-22T08:00:00Z" }
 ];
 
 window.DEMO_POSTS = [
@@ -416,17 +418,127 @@ window.DEMO_APP_DEMOS = [
   }
 ];
 
+/* Prospek & follow-up contoh (v1.8) — dashboard, modul Prospek,
+   dan uji Ekspor CSV punya data saat Mode Demo */
+window.DEMO_INQUIRIES = [
+  {
+    id: "inq-1", full_name: "Budi Santoso", organization: "SD Negeri 3 Harapan Bangsa",
+    whatsapp: "081234567890", email: "budi.santoso@sdn3harapan.sch.id",
+    inquiry_type: "Sistem Manajemen Sekolah", application_name: "Sistem Manajemen Sekolah",
+    budget: "Rp 10-25 juta", target_date: "2026-08-01", status: "Dihubungi",
+    description: "Butuh sistem akademik lengkap: data siswa, nilai, jadwal, dan rapor digital untuk 420 siswa. Sudah ada 2 komputer lab dan koneksi internet.",
+    desired_features: "Rapor digital\nAbsensi harian\nPortal orang tua",
+    created_at: "2026-07-02T03:14:00Z", updated_at: "2026-07-03T08:20:00Z"
+  },
+  {
+    id: "inq-2", full_name: "Siti Rahmawati", organization: "Yayasan Peduli Kasih",
+    whatsapp: "085709876543", email: "siti.rahma@yayasanpeduli.or.id",
+    inquiry_type: "Sistem Filantropi Donasi", application_name: "Sistem Filantropi Donasi",
+    budget: "Rp 25-50 juta", target_date: "2026-09-15", status: "Negosiasi",
+    description: "Donasi online dengan laporan otomatis untuk donatur. Saat ini pencatatan masih manual di spreadsheet, sering terjadi selisih kas.",
+    desired_features: "Pembayaran QRIS\nLaporan donatur bulanan",
+    created_at: "2026-07-05T06:40:00Z", updated_at: "2026-07-06T02:05:00Z"
+  },
+  {
+    id: "inq-3", full_name: "Andi Prasetyo", organization: "CV Mitra Logistik Nusantara",
+    whatsapp: "081277889966", email: "andi@mitralogistik.id",
+    inquiry_type: "Sistem Manajemen Inventaris", application_name: "Sistem Manajemen Inventaris",
+    budget: "Rp 5-10 juta", target_date: "", status: "Baru",
+    description: "Gudang butuh pencatatan stok masuk/keluar barang dengan cetak surat jalan. Kurang lebih 800 SKU aktif.",
+    desired_features: "",
+    created_at: "2026-07-08T09:55:00Z", updated_at: "2026-07-08T09:55:00Z"
+  },
+  {
+    id: "inq-4", full_name: "Dewi Lestari", organization: "Koperasi Sejahtera Bersama",
+    whatsapp: "089655443322", email: "dewi@kopsejahtera.coop",
+    inquiry_type: "Website Custom", application_name: "Website Custom",
+    budget: "Rp 5-10 juta", target_date: "2026-10-01", status: "Deal",
+    description: "Website profil koperasi + form pendaftaran anggota baru online, terhubung ke WhatsApp admin.",
+    desired_features: "Form pendaftaran anggota\nGaleri kegiatan",
+    created_at: "2026-06-20T02:30:00Z", updated_at: "2026-06-28T04:10:00Z"
+  }
+];
+
+window.DEMO_FOLLOW_UPS = [
+  {
+    id: "fu-1", inquiry_id: "inq-1",
+    note: "Sudah dihubungi via WhatsApp, sekolah minta proposal harga resmi. Kirim PDF proposal hari yang sama.",
+    follow_up_date: "2026-07-03", due_at: "2026-12-24", created_by: "admin@aplikasiku.nd",
+    created_at: "2026-07-03T08:20:00Z"
+  },
+  {
+    id: "fu-2", inquiry_id: "inq-2",
+    note: "Meeting Zoom bersama bendahara — setuju modul QRIS, nego final di kisaran Rp 32 juta.",
+    follow_up_date: "2026-07-06", due_at: "2026-12-20", created_by: "admin@aplikasiku.nd",
+    created_at: "2026-07-06T02:05:00Z"
+  },
+  {
+    id: "fu-3", inquiry_id: "inq-4",
+    note: "Deal — DP 50% diterima, kickoff pembuatan website koperasi dimulai pekan depan.",
+    follow_up_date: "2026-06-28", created_by: "admin@aplikasiku.nd",
+    created_at: "2026-06-28T04:10:00Z"
+  }
+];
+
+/* Notifikasi contoh (v1.10) — lonceng notifikasi & panel Dashboard
+   punya isi saat Mode Demo baru pertama dibuka. Notifikasi inquiry
+   Deal/berikutnya dibuat otomatis oleh lapisan data (supabase.js). */
+window.DEMO_NOTIFICATIONS = [
+  {
+    id: "ntf-1", type: "inquiry", title: "Permintaan konsultasi baru",
+    message: "Andi Prasetyo — Sistem Manajemen Inventaris",
+    link: "#/prospek", icon: "fa-solid fa-user-tie", is_read: false,
+    created_at: "2026-07-08T09:56:00Z"
+  },
+  {
+    id: "ntf-2", type: "ringkasan", title: "Ringkasan bulanan otomatis",
+    message: "Ringkasan Juni 2026 siap dilihat: 1 prospek masuk, 1 deal.",
+    link: "#/ringkasan", icon: "fa-solid fa-file-lines", is_read: false,
+    created_at: "2026-07-01T00:05:00Z"
+  },
+  {
+    id: "ntf-3", type: "deal", title: "Prospek Deal!",
+    message: "Dewi Lestari resmi menjadi klien — Website Custom",
+    link: "#/prospek", icon: "fa-solid fa-handshake", is_read: true,
+    created_at: "2026-06-28T04:11:00Z"
+  },
+  {
+    id: "ntf-4", type: "sistem", title: "Selamat datang di v1.10",
+    message: "Notifikasi dashboard & ringkasan bulanan otomatis kini aktif.",
+    link: "", icon: "fa-solid fa-circle-info", is_read: true,
+    created_at: "2026-06-28T04:10:00Z"
+  }
+];
+
+/* v1.12 — Tim admin (Mode Demo) + contoh log audit */
+window.DEMO_ADMINS = [
+  { user_id: "adm-1", email: "admin@aplikasiku.nd", role: "superadmin", created_at: "2025-06-01T08:00:00Z" },
+  { user_id: "adm-2", email: "editor@aplikasiku.nd", role: "editor", created_at: "2026-11-15T08:00:00Z" }
+];
+
+window.DEMO_AUDIT_LOG = [
+  { id: "aud-1", at: "2026-12-23T09:12:00Z", actor_email: "admin@aplikasiku.nd", action: "update", table_name: "applications", row_id: "app-2", row_label: "Sistem Manajemen Sekolah", changes: { status: ["Segera Hadir", "Tersedia"] } },
+  { id: "aud-2", at: "2026-12-23T08:41:00Z", actor_email: "editor@aplikasiku.nd", action: "update", table_name: "posts", row_id: "post-1", row_label: "5 Tanda Administrasi Kantor Anda Butuh Digitalisasi", changes: { excerpt: ["teks lama", "teks baru"] } },
+  { id: "aud-3", at: "2026-12-22T14:05:00Z", actor_email: "", action: "insert", table_name: "inquiries", row_id: "inq-5", row_label: "Budi Santoso", changes: {} },
+  { id: "aud-4", at: "2026-12-22T10:30:00Z", actor_email: "admin@aplikasiku.nd", action: "insert", table_name: "categories", row_id: "cat-9", row_label: "Sistem Kesehatan", changes: {} },
+  { id: "aud-5", at: "2026-12-21T16:47:00Z", actor_email: "admin@aplikasiku.nd", action: "delete", table_name: "testimonials", row_id: "testi-0", row_label: "Testimoni spam", changes: {} }
+];
+
 /* Rakit objek data demo lengkap */
 window.DEMO_DATA = {
   categories: window.DEMO_CATEGORIES,
   applications: window.DEMO_APPLICATIONS,
   app_demos: window.DEMO_APP_DEMOS,
-  inquiries: [],
-  follow_ups: [],
+  inquiries: window.DEMO_INQUIRIES,
+  follow_ups: window.DEMO_FOLLOW_UPS,
   testimonials: window.DEMO_TESTIMONIALS,
   website_settings: Object.entries(window.DEMO_SETTINGS).map(function (kv, i) {
     return { id: "set-" + i, setting_key: kv[0], setting_value: kv[1], updated_at: "2025-06-01T08:00:00Z" };
   }),
   faqs: window.DEMO_FAQS,
-  posts: window.DEMO_POSTS
+  posts: window.DEMO_POSTS,
+  notifications: window.DEMO_NOTIFICATIONS,
+  monthly_summaries: [], /* diisi otomatis oleh generator ringkasan bulanan */
+  admins: window.DEMO_ADMINS,
+  audit_log: window.DEMO_AUDIT_LOG
 };

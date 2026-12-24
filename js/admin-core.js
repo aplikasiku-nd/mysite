@@ -1,9 +1,10 @@
 /* ============================================================
-   APLIKASIKU.ND — js/admin-core.js (v1.5 — standardisasi Tingkat 2)
+   APLIKASIKU.ND — js/admin-core.js (v1.12)
    ------------------------------------------------------------
    Fondasi dashboard admin: namespace, konstanta, komponen form
-   umum, pendaftaran seksi (menu), routing hash, guard login, dan
-   VALIDATOR TERPUSAT (semua aturan validasi data ada di sini).
+   umum, pendaftaran seksi (menu), routing hash, guard login,
+   PERAN ADMIN (superadmin/editor, v1.12), dan VALIDATOR
+   TERPUSAT (semua aturan validasi data ada di sini).
    Modul lain mendaftarkan diri lewat APND.admin.registerSection.
    ============================================================ */
 
@@ -22,6 +23,18 @@
   AD.state = {};
   AD.user = null;
   AD.pages = {};
+  /* v1.12 — peran pengguna login: "superadmin" | "editor".
+     Editor: menambah/mengubah data, TIDAK boleh menghapus data,
+     mengubah pengaturan website, atau mengelola tim admin.
+     Penjagaan server sebenarnya ada di RLS (sql/peningkatan-v1.12.sql);
+     nilai di sini untuk menyesuaikan tampilan & menghindari error. */
+  AD.role = "editor";
+  AD.isSuper = function () { return AD.role === "superadmin"; };
+  AD.guardDelete = function (nama) {
+    if (AD.isSuper()) return true;
+    UI.toast("warning", "Khusus superadmin", "Menghapus " + (nama || "data") + " hanya dapat dilakukan superadmin.");
+    return false;
+  };
 
   /* =================== Konstanta =================== */
   var STATUS_PROSPEK = ["Baru", "Dihubungi", "Negosiasi", "Deal", "Tidak Lanjut"];
@@ -100,6 +113,11 @@
     document.body.classList.remove("theme-navbar-dark");
   }
   function saveSettingsBtn(btnId, payload, okTitle, okMsg, after) {
+    /* v1.12: penulisan pengaturan = superadmin (RLS menegakkan di server) */
+    if (!AD.isSuper()) {
+      UI.toast("warning", "Khusus superadmin", "Mengubah pengaturan website hanya dapat dilakukan superadmin.");
+      return;
+    }
     var btn = document.getElementById(btnId);
     if (!btn) return;
     btn.dataset.label = btn.innerHTML;
@@ -205,7 +223,13 @@
   /* =================== Kerangka dashboard =================== */
   function buildSidebar() {
     var el = document.getElementById("a-nav");
-    var items = Object.keys(SECTIONS).map(function (k) {
+    /* v1.10: urutkan menu berdasar `order` (angka kecil = atas);
+       seksi tanpa order memakai 50 dan tetap stabil sesuai urutan
+       pendaftaran (Array.prototype.sort bersifat stabil). */
+    var keys = Object.keys(SECTIONS).sort(function (a, b) {
+      return (SECTIONS[a].order || 50) - (SECTIONS[b].order || 50);
+    });
+    var items = keys.map(function (k) {
       return '<button class="a-nav__item" data-sec="' + k + '"><i class="fa-solid ' + SECTIONS[k].icon + '"></i>' + SECTIONS[k].title + "</button>";
     }).join("");
     el.innerHTML = '<div class="a-nav__label">Menu Admin</div>' + items;
@@ -214,6 +238,7 @@
       if (b) location.hash = "#/" + b.dataset.sec;
     });
     document.getElementById("a-user-email").textContent = AD.user.email || "admin";
+    paintRole();
     document.getElementById("a-user-ava").textContent = (AD.user.email || "A")[0].toUpperCase();
     if (MODE === "demo") {
       var d = document.getElementById("a-demo-tag");
@@ -225,6 +250,14 @@
     document.addEventListener("click", function (e) {
       if (side.classList.contains("is-open") && !side.contains(e.target) && e.target !== burger && !burger.contains(e.target)) side.classList.remove("is-open");
     });
+  }
+  function paintRole() {
+    /* v1.12: lencana peran di samping email pengguna */
+    var el = document.getElementById("a-user-email");
+    if (!el || !AD.user) return;
+    var role = AD.isSuper() ? "superadmin" : "editor";
+    el.innerHTML = esc(AD.user.email || "admin") +
+      '<span class="a-user__role a-user__role--' + role + '">' + (role === "editor" ? "Editor" : "Superadmin") + "</span>";
   }
   function buildTopbar() {
     var link = document.getElementById("a-view-site");
@@ -256,6 +289,11 @@
     Auth.getSession().then(function (session) {
       if (!session) { location.href = "login.html"; return; }
       AD.user = session.user;
+      /* v1.12: peroleh peran sebelum dashboard digambar */
+      var roleP = (MODE === "demo")
+        ? Promise.resolve("superadmin")
+        : DB.getMyRole(AD.user.id).catch(function () { return "editor"; });
+      roleP.then(function (r) { AD.role = (r === "superadmin") ? "superadmin" : "editor"; paintRole(); });
       if (Auth.isAdmin) Auth.isAdmin().then(function (ok) { if (!ok && MODE === "supabase") { location.href = "login.html"; return; } boot(); })
         .catch(function () { if (MODE === "supabase") location.href = "login.html"; else boot(); });
       else boot();
@@ -267,6 +305,30 @@
 
   /* =================== Ekspor helper bersama =================== */
   AD.constants = { STATUS_PROSPEK: STATUS_PROSPEK, STATUS_APP: STATUS_APP, PRICING: PRICING };
+
+  /* ---- Ekspor CSV (v1.8) — dipakai modul Prospek & lainnya ----
+     Pemisah titik-koma (Excel Indonesia memakai koma sebagai tanda
+     desimal, sehingga koma tidak bisa jadi pemisah kolom), BOM UTF-8
+     + akhir baris CRLF agar file terbuka rapi di Excel/Sheets. */
+  function exportCSV(filename, header, rows) {
+    function cell(v) {
+      var s = String(v == null ? "" : v);
+      return /[",;\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    var out = [header.map(cell).join(";")].concat(
+      (rows || []).map(function (r) { return r.map(cell).join(";"); })
+    ).join("\r\n");
+    var blob = new Blob(["\uFEFF" + out], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  AD.exportCSV = exportCSV;
   AD.h = {
     field: field, selectHTML: selectHTML, ta: ta, inp: inp,
     lines: lines, toLines: toLines, setBusy: setBusy, errToast: errToast,

@@ -29,7 +29,7 @@ Untuk: perbaikan bug, fitur baru, perubahan desain — semua file di dalam `apli
 1. Buka repo Anda di `github.com` → pastikan login.
 2. Klik **Add file → Upload files**.
 3. **Drag & drop semua file dan folder** dari versi terbaru (ekstrak zip dulu, lalu seret seluruh isinya — folder boleh diseret sekaligus, GitHub mempertahankan struktur).
-4. Tulis pesan commit, misal `Update v1.4` → klik **Commit changes**.
+4. Tulis pesan commit, misal `Update v1.7` → klik **Commit changes**.
 5. Tunggu **±1–2 menit** (GitHub Pages membangun ulang otomatis).
 6. Buka link website → perubahan sudah tampil. Bila di browser Anda masih versi lama: **Ctrl+Shift+R** (HP: gunakan tab penyamaran untuk cek versi bersih).
 
@@ -46,8 +46,8 @@ Urutan yang benar saat mengubah kode:
 1. Edit file kode.
 2. Catat perubahan di `CHANGELOG.md` (di bawah `[Unreleased]` atau versi baru).
 3. Naikkan penanda versi:
-   - `?v=` di file HTML yang memuat aset yang berubah (mis. `?v=1.6`),
-   - angka `CACHE` di `sw.js` (`aplikasiku-nd-v1.6`) — agar cache PWA ikut baru,
+   - `?v=` di file HTML yang memuat aset yang berubah (mis. `?v=1.7`),
+   - angka `CACHE` di `sw.js` (`aplikasiku-nd-v1.7`) — agar cache PWA ikut baru,
    - `"version"` di `package.json`.
 4. Push/upload ke GitHub (Bagian 2 di atas). CI otomatis menjalankan cek sintaks + uji browser; bila gagal, perbaiki sebelum dianggap rilis.
 

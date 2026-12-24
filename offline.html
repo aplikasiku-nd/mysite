@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- ============================================================
+APLIKASIKU.ND — offline.html (v1.8, PWA-001)
+Halaman offline: ditampilkan service worker ketika navigasi
+gagal karena koneksi internet terputus DAN halaman tidak ada
+di cache. BERDIRI SENDIRI — semua gaya inline, tanpa font/CDN/
+JS eksternal, sehingga selalu tampil sempurna tanpa internet.
+============================================================ -->
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anda Sedang Offline | Aplikasiku.nd</title>
+  <meta name="description" content="Koneksi internet terputus dan halaman ini belum tersimpan di perangkat. Sambungkan internet lalu coba lagi.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="favicon.ico" sizes="48x48">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0A1F44">
+  <style>
+    :root{--navy-900:#081836;--navy-800:#0A1F44;--navy-700:#12305F;--blue-light:#7FA8F5;--white:#fff}
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{min-height:100vh;background:linear-gradient(160deg,var(--navy-900) 0%,var(--navy-800) 55%,var(--navy-700) 100%);color:var(--white);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 20px;font-family:"Plus Jakarta Sans","Segoe UI",system-ui,-apple-system,sans-serif}
+    .off-logo{margin-bottom:38px}
+    .off-logo img{height:34px;margin-inline:auto}
+    .off-icon{width:104px;height:104px;border-radius:28px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;margin:0 auto 6px}
+    .off-title{font-size:1.45rem;font-weight:700;margin:18px 0 10px;color:var(--white)}
+    .off-desc{color:rgba(255,255,255,.72);max-width:470px;margin:0 auto 30px;line-height:1.7;font-size:.98rem}
+    .off-actions{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+    .off-btn{display:inline-flex;align-items:center;gap:9px;padding:13px 24px;border-radius:14px;font-weight:600;font-size:.95rem;text-decoration:none;cursor:pointer;border:0}
+    .off-btn--primary{background:#2563EB;color:var(--white)}
+    .off-btn--primary:hover{background:#1D4ED8}
+    .off-btn--ghost{background:rgba(255,255,255,.1);color:var(--white);border:1px solid rgba(255,255,255,.25)}
+    .off-btn--ghost:hover{background:rgba(255,255,255,.16)}
+    .off-tip{margin-top:34px;max-width:470px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:16px 20px;color:rgba(255,255,255,.72);font-size:.86rem;line-height:1.65}
+    .off-tip b{color:var(--white)}
+    .off-status{margin-top:22px;display:inline-flex;align-items:center;gap:8px;font-size:.8rem;color:rgba(255,255,255,.55);letter-spacing:.02em}
+    .off-dot{width:9px;height:9px;border-radius:50%;background:#F59E0B;display:inline-block}
+    .off-dot--ok{background:#22C55E}
+    @media (max-width:480px){.off-icon{width:88px;height:88px}.off-title{font-size:1.22rem}}
+  </style>
+</head>
+<body data-page="offline">
+  <div class="off-logo">
+    <img src="assets/img/logo-white.svg" alt="Aplikasiku.nd — Kerja Jadi Lebih Mudah" onerror="this.style.display='none'">
+  </div>
+
+  <main id="main-content">
+    <div class="off-icon" aria-hidden="true">
+      <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#7FA8F5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="2" y1="2" x2="22" y2="22"/>
+        <path d="M8.5 16.4a5 5 0 0 1 7 0"/>
+        <path d="M5 12.9a10 10 0 0 1 5.3-2.8"/>
+        <path d="M12.5 10.1a10 10 0 0 1 6.5 2.8"/>
+        <path d="M16.9 8.4a15 15 0 0 1 4 2.3"/>
+        <path d="M3.1 8.4a15 15 0 0 1 4.4-2.6"/>
+        <circle cx="12" cy="20" r="1" fill="#7FA8F5" stroke="none"/>
+      </svg>
+    </div>
+    <h1 class="off-title">Anda sedang offline</h1>
+    <p class="off-desc">Koneksi internet terputus dan halaman yang diminta belum tersimpan di perangkat Anda. Halaman yang pernah Anda buka tetap dapat diakses dari cache aplikasi.</p>
+
+    <div class="off-actions">
+      <button type="button" class="off-btn off-btn--primary" id="off-retry">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        Coba Lagi
+      </button>
+      <a href="index.html" class="off-btn off-btn--ghost">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+        Buka Halaman Tersimpan
+      </a>
+    </div>
+
+    <div class="off-tip">
+      <b>Tips:</b> halaman yang pernah Anda buka di aplikasi ini otomatis tersimpan
+      untuk mode offline. Sambungkan internet kembali untuk memuat halaman baru,
+      katalog terbaru, dan mengirim formulir konsultasi.
+    </div>
+
+    <div class="off-status" id="off-status" role="status" aria-live="polite">
+      <span class="off-dot" id="off-dot"></span>
+      <span id="off-status-text">Koneksi terputus — memantau jaringan…</span>
+    </div>
+  </main>
+
+  <script>
+    /* Kembali otomatis saat koneksi pulih + coba-lagi manual (v1.8) */
+    (function () {
+      var dot = document.getElementById("off-dot");
+      var text = document.getElementById("off-status-text");
+      var reloaded = false;
+      function online() {
+        dot.classList.add("off-dot--ok");
+        text.textContent = "Koneksi pulih! Memuat ulang halaman…";
+        if (!reloaded) { reloaded = true; setTimeout(function () { location.reload(); }, 900); }
+      }
+      function offline() {
+        dot.classList.remove("off-dot--ok");
+        text.textContent = "Koneksi terputus — memantau jaringan…";
+      }
+      if (navigator.onLine) online();
+      window.addEventListener("online", online);
+      window.addEventListener("offline", offline);
+      document.getElementById("off-retry").addEventListener("click", function () { location.reload(); });
+    })();
+  </script>
+</body>
+</html>

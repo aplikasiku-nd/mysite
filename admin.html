@@ -6,16 +6,20 @@
   <title>Dashboard Admin — Aplikasiku.nd</title>
   <meta name="robots" content="noindex,nofollow">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="favicon.ico" sizes="48x48">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0A1F44">
-  <link rel="apple-touch-icon" href="assets/img/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <link rel="stylesheet" href="css/style.css?v=1.6">
+  <link rel="stylesheet" href="css/style.css?v=1.11">
 </head>
 <body class="hide-demo-pill">
+  <a class="skip-link" href="#main-content">Langsung ke konten utama</a>
   <div class="admin">
     <aside class="admin__side" id="a-side">
       <div class="admin__brand">
@@ -29,6 +33,7 @@
           <div><b id="a-user-email">admin</b><span>Administrator</span></div>
         </div>
         <button class="a-nav__item" id="a-logout" style="width:100%"><i class="fa-solid fa-right-from-bracket"></i>Keluar</button>
+        <div style="text-align:center;font-size:.72rem;color:#6C82AB;margin-top:10px;letter-spacing:.04em">Aplikasiku.nd <b>v1.11.0</b></div>
       </div>
     </aside>
     <div class="admin__main">
@@ -38,30 +43,50 @@
         <div class="a-top-actions">
           <span class="badge badge--demo" id="a-demo-tag" style="display:none"><i class="fa-solid fa-flask"></i> Mode Demo</span>
           <a class="btn btn--outline btn--sm" id="a-view-site" href="index.html" target="_blank"><i class="fa-solid fa-up-right-from-square"></i> Lihat Website</a>
+          <button class="a-bell" id="a-bell" aria-label="Notifikasi" aria-expanded="false" title="Notifikasi">
+            <i class="fa-solid fa-bell"></i>
+            <span class="a-bell__badge" id="a-bell-badge" style="display:none">0</span>
+          </button>
+        </div>
+        <div class="a-notif" id="a-notif" role="dialog" aria-label="Pusat notifikasi">
+          <div class="a-notif__head">
+            <b>Notifikasi</b>
+            <button class="a-notif__markall" id="a-notif-markall" title="Tandai seluruh notifikasi sebagai sudah dibaca"><i class="fa-solid fa-check-double"></i> Tandai semua dibaca</button>
+          </div>
+          <div class="a-notif__list" id="a-notif-list" aria-live="polite"></div>
+          <div class="a-notif__foot">
+            <button class="a-notif__clear" id="a-notif-clear"><i class="fa-solid fa-broom"></i> Hapus yang sudah dibaca</button>
+          </div>
         </div>
       </header>
       <div class="admin__content">
         <section class="a-section" id="sec-dashboard"></section>
+        <section class="a-section" id="sec-ringkasan"></section>
         <section class="a-section" id="sec-aplikasi"></section>
         <section class="a-section" id="sec-kategori"></section>
         <section class="a-section" id="sec-prospek"></section>
+        <section class="a-section" id="sec-audit"></section>
         <section class="a-section" id="sec-konten"></section>
         <section class="a-section" id="sec-blog"></section>
         <section class="a-section" id="sec-pengaturan"></section>
       </div>
     </div>
   </div>
-  <script src="js/config.js?v=1.6"></script>
-  <script src="js/demo-data.js?v=1.6"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
-  <script src="js/supabase.js?v=1.6" defer></script>
-  <script src="js/core.js?v=1.6" defer></script>
-  <script src="js/admin-core.js?v=1.6" defer></script>
-  <script src="js/admin-dashboard.js?v=1.6" defer></script>
-  <script src="js/admin-apps.js?v=1.6" defer></script>
-  <script src="js/admin-prospek.js?v=1.6" defer></script>
-  <script src="js/admin-konten.js?v=1.6" defer></script>
-  <script src="js/admin-settings.js?v=1.6" defer></script>
-  <script src="js/admin.js?v=1.6" defer></script>
+  <script src="js/config.js?v=1.12.1" defer></script>
+  <script src="js/demo-data.js?v=1.12" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
+  <script src="js/supabase.js?v=1.12" defer></script>
+  <script src="js/core.js?v=1.12.1" defer></script>
+  <script src="js/admin-core.js?v=1.12" defer></script>
+  <script src="js/charts.js?v=1.11" defer></script>
+  <script src="js/admin-dashboard.js?v=1.12" defer></script>
+  <script src="js/admin-notifikasi.js?v=1.11.1" defer></script>
+  <script src="js/admin-ringkasan.js?v=1.11.1" defer></script>
+  <script src="js/admin-apps.js?v=1.12" defer></script>
+  <script src="js/admin-prospek.js?v=1.12" defer></script>
+  <script src="js/admin-konten.js?v=1.12" defer></script>
+  <script src="js/admin-settings.js?v=1.12.1" defer></script>
+  <script src="js/admin-audit.js?v=1.12" defer></script>
+  <script src="js/admin.js?v=1.11" defer></script>
 </body>
 </html>

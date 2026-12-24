@@ -1,6 +1,7 @@
 /* ============================================================
-   APLIKASIKU.ND — js/page-home.js (v1.6)
-   Logika halaman beranda: hero, unggulan, testimoni, statistik.
+   APLIKASIKU.ND — js/page-home.js (v1.11)
+   Logika halaman beranda: hero, unggulan, testimoni, statistik
+   JUJUR (v1.11 — dihitung otomatis dari data katalog nyata).
    Modul klasik dengan namespace eksplisit window.APND.
    ============================================================ */
 
@@ -43,12 +44,27 @@
         UI.initReveal();
       });
     }
-    Promise.all([DB.getApplications({ limit: 1 }), DB.getCategories()]).then(function (res) {
+    Promise.all([DB.getApplications({ limit: 500 }), DB.getCategories()]).then(function (res) {
+      var apps = res[0].items || res[0];
+      var cats = res[1];
+      /* v1.11 — statistik beranda JUJUR: seluruh angka dihitung dari
+         data katalog nyata (Mode Demo / Supabase), bukan angka yang
+         diketik manual.
+         - Total Aplikasi  : jumlah aplikasi terdaftar
+         - Total Kategori  : jumlah kategori terdaftar
+         - Proyek Selesai  : aplikasi berstatus "Tersedia" (sudah jadi
+           & siap dipakai — satu aplikasi selesai = satu proyek)
+         - Total Dilihat   : akumulasi view_count seluruh aplikasi
+         Chip di hero visual juga diisi angka nyata yang sama. */
+      var ready = apps.filter(function (a) { return a.status === "Tersedia"; }).length;
+      var views = apps.reduce(function (s, a) { return s + (Number(a.view_count) || 0); }, 0);
       var set = function (id, val) { var el = document.getElementById(id); if (el) el.dataset.count = val; };
-      set("stat-apps", res[0].total); set("stat-cats", res[1].length);
-      set("stat-users", parseInt(s.stats_users || "1500", 10)); set("stat-projects", parseInt(s.stats_projects || "120", 10));
+      set("stat-apps", apps.length); set("stat-cats", cats.length);
+      set("stat-projects", ready); set("stat-views", views);
+      var chip = function (id, n, label) { var el = document.getElementById(id); if (el) el.textContent = n.toLocaleString("id-ID") + " " + label; };
+      chip("chip-apps", apps.length, "Aplikasi"); chip("chip-cats", cats.length, "Kategori");
       UI.initCountUp();
-    });
+    }).catch(function (e) { console.error("Gagal memuat statistik beranda:", e); });
     UI.renderFaqList([], null);
   }
 

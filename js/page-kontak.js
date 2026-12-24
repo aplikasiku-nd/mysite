@@ -1,8 +1,9 @@
 /* ============================================================
-   APLIKASIKU.ND — js/page-kontak.js (v1.6)
+   APLIKASIKU.ND — js/page-kontak.js (v1.12)
    Logika halaman kontak: pilihan jenis aplikasi, konteks pemesanan,
    validasi + pengiriman formulir (persetujuan PDP + anti-spam:
-   honeypot & Cloudflare Turnstile), FAQ.
+   honeypot & Cloudflare Turnstile), FAQ, dan FORMULIR TESTIMONI
+   publik (v1.12 — masuk sebagai "menunggu moderasi").
    ============================================================ */
 
 (function () {
@@ -42,8 +43,36 @@
     try { if (window.turnstile) window.turnstile.reset(); } catch (e) { /* abaikan */ }
   }
 
+  function initTestiForm() {
+    var form = document.getElementById("testi-form");
+    if (!form) return;
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; };
+      var data = {
+        customer_name: v("tf-nama"),
+        organization: v("tf-org"),
+        content: v("tf-content"),
+        rating: Number(v("tf-rating")) || 5
+      };
+      if (data.customer_name.length < 2 || data.customer_name.length > 80) return UI.toast("error", "Nama belum lengkap", "Isi nama Anda 2-80 karakter.");
+      if (data.content.length < 10 || data.content.length > 600) return UI.toast("error", "Isi testimoni belum pas", "Tulis pengalaman Anda 10-600 karakter.");
+      var btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...';
+      DB.submitTestimonial(data).then(function () {
+        form.style.display = "none";
+        document.getElementById("testi-success").style.display = "block";
+        UI.toast("success", "Testimoni terkirim", "Menunggu persetujuan tim sebelum tampil di website.");
+      }).catch(function (err) {
+        UI.toast("error", "Gagal mengirim testimoni", String((err && err.message) || err));
+        btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-star"></i> Kirim Testimoni';
+      });
+    });
+  }
+
   function initKontak() {
     initTurnstile();
+    initTestiForm();
     var form = document.getElementById("inq-form");
     var sel = document.getElementById("f-jenis");
     var faqMount = document.getElementById("faq-list");

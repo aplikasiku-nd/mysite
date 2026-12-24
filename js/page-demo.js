@@ -73,7 +73,15 @@
       var frame = document.getElementById("dv-frame");
       if (frame) frame.srcdoc = demoTools.injectStorageFallback(demo.content);
     }).catch(function (e) {
-      fail("fa-triangle-exclamation", "Gagal memuat demo", String(e.message || e));
+      /* Pesan teknis (mis. "invalid input syntax for type uuid") jangan
+         ditampilkan mentah ke pengunjung — terjemahkan jadi bahasa ramah. */
+      var raw = String((e && e.message) || e || "");
+      if (/uuid|invalid input syntax/i.test(raw)) {
+        fail("fa-file-circle-question", "Tautan demo tidak valid",
+          "Alamat yang Anda buka tidak mengarah ke aplikasi mana pun. Buka katalog lalu pilih tombol Demo pada aplikasi yang diinginkan.");
+        return;
+      }
+      fail("fa-triangle-exclamation", "Gagal memuat demo", raw);
     });
   }
 

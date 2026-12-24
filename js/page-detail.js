@@ -138,8 +138,17 @@
       });
       UI.initReveal();
     }).catch(function (e) {
-      main.innerHTML = UI.emptyStateHTML("fa-triangle-exclamation", "Gagal memuat aplikasi", String(e.message || e), "");
+      /* Pesan teknis database (mis. "invalid input syntax for type uuid")
+         tidak boleh tampil mentah ke pengunjung — samakan dengan alasan
+         paling umum: aplikasi tidak ditemukan. */
+      var raw = String((e && e.message) || e || "");
       console.error(e);
+      if (/uuid|invalid input syntax/i.test(raw)) {
+        main.innerHTML = UI.emptyStateHTML("fa-file-circle-question", "Aplikasi tidak ditemukan",
+          "Aplikasi yang Anda cari tidak tersedia atau sudah dipindahkan.", '<a class="btn btn--primary" href="katalog.html">Lihat Semua Aplikasi</a>');
+        return;
+      }
+      main.innerHTML = UI.emptyStateHTML("fa-triangle-exclamation", "Gagal memuat aplikasi", raw, '<a class="btn btn--primary" href="katalog.html">Kembali ke Katalog</a>');
     });
   }
   function openLightbox(src, alt) {

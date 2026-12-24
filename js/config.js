@@ -17,6 +17,10 @@
    ============================================================ */
 
 window.APLIKASIKU_CONFIG = {
+  /* Versi aplikasi saat ini — ikut naik setiap rilis (CHANGELOG.md);
+     dipakai sebagai label rilis Sentry & status panel admin. */
+  APP_VERSION: "1.12.1",
+
   /* --- Supabase (WAJIB diisi untuk produksi) ---
      Contoh: "https://abcdefghijk.supabase.co" */
   SUPABASE_URL: "https://zfjxwpjowqsqwowyppni.supabase.co",
@@ -44,7 +48,25 @@ window.APLIKASIKU_CONFIG = {
 
   /* Akun demo untuk Mode Demo (preview tanpa Supabase). */
   DEMO_ADMIN_EMAIL: "admin@aplikasiku.nd",
-  DEMO_ADMIN_PASSWORD: "demo1234"
+  DEMO_ADMIN_PASSWORD: "demo1234",
+
+  /* --- Analitik pengunjung ramah privasi (opsional, v1.12) ---
+     Pilih SATU layanan lalu isi keduanya:
+     - Umami self-host  : ANALYTICS_SRC = "https://statistik.domainanda.com/script.js"
+                          ANALYTICS_WEBSITE_ID = "<id-website dari Umami>"
+     - Plausible        : ANALYTICS_SRC = "https://plausible.io/js/script.js"
+                          ANALYTICS_WEBSITE_ID = "domainanda.com"
+     Kosongkan bila belum disiapkan — tidak ada skrip yang dimuat. */
+  ANALYTICS_SRC: "",
+  ANALYTICS_WEBSITE_ID: "",
+
+  /* --- Pemantau error Sentry (opsional, v1.12) ---
+     DSN dari projek Sentry (sentry.io) — bila terisi, setiap error JS
+     di situs & dashboard terkirim ke Sentry sehingga Anda tahu lebih
+     dulu saat ada yang rusak. Cara uji end-to-end: buka Admin >
+     Pengaturan Website > tab "Cadangan & Pemantauan" > tombol
+     "Kirim error uji". Kosongkan bila belum disiapkan. */
+  SENTRY_DSN: ""
 };
 
 /* Deteksi mode: "supabase" bila URL+key terisi, selain itu "demo". */

@@ -1,10 +1,10 @@
 {
   "name": "aplikasiku-nd",
-  "version": "1.6.0",
+  "version": "1.12.1",
   "private": true,
   "description": "Website katalog dan pengembangan aplikasi digital Aplikasiku.nd (HTML/CSS/JS murni + Supabase)",
   "scripts": {
-    "lint": "node --check js/core.js && node --check js/main.js && node --check js/supabase.js && node --check js/config.js && node --check js/demo-data.js && node --check js/page-home.js && node --check js/page-katalog.js && node --check js/page-detail.js && node --check js/page-demo.js && node --check js/page-kontak.js && node --check js/page-blog.js && node --check js/page-login.js && node --check js/admin-core.js && node --check js/admin-dashboard.js && node --check js/admin-apps.js && node --check js/admin-prospek.js && node --check js/admin-konten.js && node --check js/admin-settings.js && node --check js/admin.js && node --check sw.js",
+    "lint": "node --check js/core.js && node --check js/main.js && node --check js/supabase.js && node --check js/config.js && node --check js/demo-data.js && node --check js/page-home.js && node --check js/page-katalog.js && node --check js/page-detail.js && node --check js/page-demo.js && node --check js/page-kontak.js && node --check js/page-blog.js && node --check js/page-login.js && node --check js/charts.js && node --check js/admin-core.js && node --check js/admin-dashboard.js && node --check js/admin-notifikasi.js && node --check js/admin-ringkasan.js && node --check js/admin-apps.js && node --check js/admin-prospek.js && node --check js/admin-konten.js && node --check js/admin-settings.js && node --check js/admin.js && node --check sw.js",
     "serve": "python3 -m http.server 8901",
     "test": "playwright test",
     "test:headed": "playwright test --headed"

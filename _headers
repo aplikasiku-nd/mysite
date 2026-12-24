@@ -1,15 +1,22 @@
 # ============================================================
-# APLIKASIKU.ND — _headers (format Cloudflare Pages)
-# Dipakai otomatis saat deploy ke Cloudflare Pages.
-# GitHub Pages mengabaikan file ini (aman; hanya header tambahan
-# yang tidak aktif di sana).
+# APLIKASIKU.ND — _headers (konfigurasi Cloudflare Pages)
+# ------------------------------------------------------------
+# Header keamanan standar untuk semua halaman & aset.
+# File ini dibaca otomatis oleh Cloudflare Pages saat deploy.
+# Dokumentasi: https://developers.cloudflare.com/pages/configuration/headers/
 # ============================================================
 
 /*
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  # Cegah clickjacking: halaman hanya boleh di-frame oleh situs ini sendiri
   X-Frame-Options: SAMEORIGIN
+  # Cegah MIME-sniffing pada respons
+  X-Content-Type-Options: nosniff
+  # Batasi informasi referrer yang bocor ke situs lain
+  Referrer-Policy: strict-origin-when-cross-origin
+  # Matikan API peramban yang tidak dipakai situs ini
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  # Paksa HTTPS setelah kunjungan pertama (hosting sudah wajib https)
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
 
 /assets/*
   Cache-Control: public, max-age=86400
@@ -21,14 +28,8 @@
   Cache-Control: public, max-age=3600
 
 /sw.js
+  # Service worker harus selalu diperbarui segera
   Cache-Control: no-cache
 
 /manifest.webmanifest
-  Cache-Control: no-cache
-  Content-Type: application/manifest+json
-
-/robots.txt
-  Cache-Control: public, max-age=86400
-
-/sitemap.xml
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=3600

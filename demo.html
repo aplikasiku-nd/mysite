@@ -7,16 +7,20 @@
   <meta name="description" content="Halaman viewer demo: mencoba aplikasi berbentuk index.html langsung di website tanpa mengunduh file.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="favicon.ico" sizes="48x48">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0A1F44">
-  <link rel="apple-touch-icon" href="assets/img/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <link rel="stylesheet" href="css/style.css?v=1.6">
+  <link rel="stylesheet" href="css/style.css?v=1.11">
 </head>
 <body data-page="demo" class="hide-demo-pill">
+  <a class="skip-link" href="#main-content">Langsung ke konten utama</a>
 
   <!-- Bilah atas viewer -->
   <header class="dv-topbar" id="dv-topbar">
@@ -44,7 +48,7 @@
   </header>
 
   <!-- Area konten: skeleton/kesalahan di #demo-mount, iframe demo tetap terpisah -->
-  <main class="dv-main">
+  <main class="dv-main" id="main-content">
     <div id="demo-mount" class="dv-mount"></div>
     <div class="dv-framebox" id="dv-framebox" style="display:none">
       <!-- Sandbox dengan allow-same-origin: demo yang memakai
@@ -57,12 +61,12 @@
     </div>
   </main>
 
-  <script src="js/config.js?v=1.6"></script>
-  <script src="js/demo-data.js?v=1.6"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
-  <script src="js/supabase.js?v=1.6" defer></script>
-  <script src="js/core.js?v=1.6" defer></script>
-  <script src="js/page-demo.js?v=1.6" defer></script>
-  <script src="js/main.js?v=1.6" defer></script>
+  <script src="js/config.js?v=1.12.1" defer></script>
+  <script src="js/demo-data.js?v=1.12" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
+  <script src="js/supabase.js?v=1.12" defer></script>
+  <script src="js/core.js?v=1.12.1" defer></script>
+  <script src="js/page-demo.js?v=1.11" defer></script>
+  <script src="js/main.js?v=1.11" defer></script>
 </body>
 </html>

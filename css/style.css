@@ -169,6 +169,9 @@ strong{color:var(--navy-800)}
 .stat-card__num{font-family:var(--font-head);font-weight:800;font-size:2.3rem;color:var(--navy-800);letter-spacing:-.02em}
 .stat-card__num span{color:var(--blue)}
 .stat-card__label{font-size:.9rem;font-weight:600;color:var(--text-3);margin-top:4px}
+/* v1.11: catatan kejujuran statistik — angka dihitung dari katalog nyata */
+.stats__note{margin-top:16px;text-align:center;font-size:.8rem;color:var(--text-3);display:flex;align-items:center;justify-content:center;gap:7px}
+.stats__note i{color:var(--blue);opacity:.8}
 
 /* ---------- App Cards ---------- */
 .app-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
@@ -523,7 +526,7 @@ strong{color:var(--navy-800)}
 .admin__top h1{font-size:1.15rem}
 .a-top-actions{margin-left:auto;display:flex;gap:10px;align-items:center}
 .a-burger{display:none;width:42px;height:42px;border:1px solid var(--border);border-radius:11px;font-size:1rem;color:var(--navy-800);align-items:center;justify-content:center}
-.admin__content{padding:26px;flex:1}
+.admin__content{padding:26px;flex:1;min-width:0}
 .a-section{display:none}
 .a-section.is-active{display:block;animation:fadeUp .3s ease}
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -536,7 +539,7 @@ strong{color:var(--navy-800)}
 .stat-tile__icon--purple{background:#F3E8FF;color:#8B3DFF}
 .stat-tile b{font-family:var(--font-head);font-size:1.65rem;color:var(--navy-800);line-height:1.1;display:block}
 .stat-tile span{font-size:.82rem;color:var(--text-3);font-weight:500}
-.a-panel{background:#fff;border:1px solid var(--border);border-radius:var(--r-lg);margin-bottom:22px}
+.a-panel{background:#fff;border:1px solid var(--border);border-radius:var(--r-lg);margin-bottom:22px;max-width:100%}
 .a-panel__head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:19px 24px;border-bottom:1px solid var(--border);flex-wrap:wrap}
 .a-panel__head h2{font-size:1.05rem}
 .a-panel__head .muted{font-size:.84rem}
@@ -559,6 +562,11 @@ strong{color:var(--navy-800)}
 .icon-btn{width:36px;height:36px;border-radius:10px;border:1.5px solid var(--border);background:#fff;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;font-size:.85rem;transition:all .18s}
 .icon-btn:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
 .icon-btn--danger:hover{border-color:var(--danger);color:var(--danger);background:var(--danger-soft)}
+/* v1.11: angka "Jml Aplikasi" pada Manajemen Kategori bisa diklik
+   untuk melihat daftar aplikasi dalam kategori tersebut */
+.a-count-btn{background:none;border:none;padding:0;color:var(--blue);font-weight:700;font-size:.92rem;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px}
+.a-count-btn:hover{text-decoration:underline}
+.a-count-btn i{font-size:.68rem;opacity:.75}
 .status-select{padding:8px 32px 8px 12px;border-radius:10px;border:1.5px solid var(--border);font-size:.82rem;font-weight:600;appearance:none;-webkit-appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2344536E' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;cursor:pointer}
 .tag{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-head);font-weight:700;font-size:.72rem;padding:4px 10px;border-radius:999px}
 .tag--baru{background:var(--blue-soft);color:var(--blue)}
@@ -595,6 +603,7 @@ strong{color:var(--navy-800)}
 .a-empty{padding:44px 20px;text-align:center;color:var(--text-3);font-size:.9rem}
 .a-empty i{font-size:2rem;display:block;margin-bottom:10px;color:var(--border-dark)}
 .a-grid-2{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:start}
+.a-grid-2 > *{min-width:0} /* cegah tabel 640px memaksa track grid melebar (overflow mobile) */
 
 /* ---------- Responsive ---------- */
 @media (max-width:1024px){
@@ -862,3 +871,229 @@ iframe,video,canvas{max-width:100%}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
 }
+
+/* ============================================================
+   V1.7 — Peningkatan standar digital
+   ============================================================ */
+
+/* ---------- UX-002: tombol kembali ke atas ----------
+   Di sisi kanan, DI ATAS tombol WhatsApp (menghindari tumpukan) */
+.back-to-top{position:fixed;right:30px;bottom:94px;z-index:880;width:46px;height:46px;border-radius:50%;
+  border:none;background:var(--navy-800);color:#fff;font-size:1.05rem;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:var(--sh-md);opacity:0;visibility:hidden;transform:translateY(14px);
+  transition:opacity .25s,transform .25s,visibility .25s,background .2s}
+.back-to-top.is-visible{opacity:1;visibility:visible;transform:none}
+.back-to-top:hover{background:var(--blue);transform:translateY(-3px)}
+.back-to-top:focus-visible{outline:3px solid var(--blue-light);outline-offset:2px}
+@media (max-width:640px){.back-to-top{right:14px;bottom:88px;width:42px;height:42px}}
+
+/* ---------- A11Y-003: tautan lewati-ke-konten ----------
+   Hanya tampil saat menerima fokus keyboard (Tab pertama). */
+.skip-link{position:absolute;left:12px;top:-60px;z-index:3000;background:var(--navy-900);color:#fff;
+  padding:10px 18px;border-radius:10px;font-weight:600;font-size:.9rem;text-decoration:none;
+  transition:top .2s;box-shadow:var(--sh-lg)}
+.skip-link:focus{top:12px}
+
+/* ---------- A11Y: hormati preferensi gerak — konten reveal langsung tampak ---------- */
+@media (prefers-reduced-motion:reduce){
+  .reveal{opacity:1;transform:none}
+}
+
+/* ---------- PERF-002: cetak/PDF — tampilkan seluruh konten ---------- */
+@media print{
+  .reveal{opacity:1 !important;transform:none !important}
+  .wa-float,.back-to-top,.badge--demo,.toast-wrap{display:none !important}
+}
+
+/* ============================================================
+   v1.9 — GRAFIK DASHBOARD REALTIME + DATA & CADANGAN
+   ============================================================ */
+
+/* ---------- baris indikator live pada panel Grafik Statistik ---------- */
+.d-livebar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.d-live{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--text-2);background:var(--bg-soft);border:1px solid var(--border);border-radius:999px;padding:6px 12px}
+.d-live__dot{width:8px;height:8px;border-radius:50%;background:var(--text-3);flex:none}
+.d-live--live{color:#0B7A4B;background:var(--success-soft);border-color:#BFE8D2}
+.d-live--live .d-live__dot{background:var(--success);animation:apknd-pulse 1.6s ease-in-out infinite}
+.d-live--poll .d-live__dot{background:var(--warning)}
+.d-live--err{color:#B42318;background:var(--danger-soft);border-color:#F6C6C2}
+.d-live--err .d-live__dot{background:var(--danger)}
+@keyframes apknd-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){.d-live--live .d-live__dot{animation:none}}
+#d-updated{font-size:.8rem}
+
+/* ---------- kisi 4 grafik ---------- */
+.d-chart-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
+.d-chart{border:1px solid var(--border);border-radius:var(--r-md);padding:18px 18px 14px;background:#fff;min-width:0}
+.d-chart__title{font-family:var(--font-head);font-weight:700;font-size:.92rem;color:var(--navy-800);margin-bottom:12px}
+.d-chart__title span{display:block;font-family:var(--font-body);font-weight:500;font-size:.74rem;color:var(--text-3);margin-top:2px}
+.d-chart__body{min-width:0}
+.d-chart__empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:170px;color:var(--text-3);font-size:.85rem;text-align:center;padding:10px}
+.d-chart__empty i{font-size:1.6rem;color:var(--border-dark)}
+
+/* ---------- batang horizontal (HTML) ---------- */
+.d-hbar{display:flex;flex-direction:column;gap:11px;padding-top:2px}
+.d-hbar__row{display:flex;align-items:center;gap:10px;min-width:0}
+.d-hbar__label{flex:0 0 38%;max-width:38%;font-size:.8rem;font-weight:600;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d-hbar__track{flex:1;height:10px;background:var(--bg-muted);border-radius:999px;overflow:hidden;min-width:0}
+.d-hbar__fill{display:block;height:100%;border-radius:999px;min-width:2px;transition:width .45s cubic-bezier(.2,.7,.3,1)}
+.d-hbar__val{flex:0 0 auto;font-family:var(--font-head);font-size:.82rem;color:var(--navy-800);min-width:34px;text-align:right}
+@media (prefers-reduced-motion:reduce){.d-hbar__fill{transition:none}}
+
+/* ---------- donat + legenda ---------- */
+.d-donut{display:flex;align-items:center;gap:18px;min-height:170px}
+.d-donut__ring{flex:0 0 46%;max-width:170px}
+.d-donut__seg{transition:opacity .2s}
+.d-donut__seg:hover{opacity:.82}
+.d-legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.d-legend li{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--text-2);min-width:0}
+.d-legend__dot{width:10px;height:10px;border-radius:3px;flex:none}
+.d-legend__label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.d-legend b{font-family:var(--font-head);color:var(--navy-800)}
+.d-legend__pct{color:var(--text-3);font-size:.74rem;min-width:34px;text-align:right}
+
+/* ---------- responsif grafik ---------- */
+@media (max-width:820px){
+  .d-chart-grid{grid-template-columns:1fr}
+  .d-livebar{width:100%}
+}
+
+/* ---------- tab Data & Cadangan ---------- */
+.backup-box__row{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.backup-box__info{display:flex;align-items:flex-start;gap:14px;flex:1;min-width:260px}
+.backup-box__info > i{flex:none;width:44px;height:44px;border-radius:12px;background:var(--blue-soft);color:var(--blue);display:inline-flex;align-items:center;justify-content:center;font-size:1.15rem}
+.backup-box__info b{display:block;font-family:var(--font-head);color:var(--navy-800);margin-bottom:3px}
+.backup-box__info span{font-size:.85rem;color:var(--text-2);line-height:1.55}
+.backup-box__status{width:100%;font-size:.85rem;color:var(--text-2);background:var(--bg-soft);border:1px dashed var(--border);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.backup-box__status:empty{display:none}
+
+/* ============================================================
+   v1.10 — PUSAT NOTIFIKASI DASHBOARD (lonceng + dropdown)
+   ============================================================ */
+.a-bell{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:#fff;color:var(--text-2);font-size:1rem;display:inline-flex;align-items:center;justify-content:center;transition:all .18s}
+.a-bell:hover{color:var(--blue);border-color:var(--blue);background:var(--blue-soft)}
+.a-bell__badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--danger);color:#fff;font-size:.66rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:2px solid #fff;line-height:1}
+.a-bell.is-bump{animation:apknd-bell .8s ease}
+@keyframes apknd-bell{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-6deg)}}
+@media (prefers-reduced-motion:reduce){.a-bell.is-bump{animation:none}}
+
+.a-notif{display:none;position:absolute;top:calc(100% + 8px);right:26px;width:380px;max-width:calc(100vw - 32px);background:#fff;border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--sh-lg);z-index:1000;overflow:hidden}
+.a-notif.is-open{display:flex;flex-direction:column;animation:apknd-slide-down .18s ease}
+@keyframes apknd-slide-down{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.a-notif.is-open{animation:none}}
+.a-notif__head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--border)}
+.a-notif__head b{font-family:var(--font-head);color:var(--navy-800);font-size:.95rem}
+.a-notif__markall{background:none;color:var(--blue);font-size:.78rem;font-weight:600;display:inline-flex;gap:6px;align-items:center;padding:6px 9px;border-radius:8px}
+.a-notif__markall:hover{background:var(--blue-soft)}
+.a-notif__list{max-height:380px;overflow-y:auto}
+.a-notif__item{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s}
+.a-notif__item:last-child{border-bottom:none}
+.a-notif__item:hover{background:var(--bg-soft)}
+.a-notif__item.is-unread{background:#F5F9FF}
+.a-notif__item.is-unread:hover{background:#EDF4FF}
+.a-notif__icon{flex:none;width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:.9rem}
+.a-notif__icon--inquiry{background:var(--blue-soft);color:var(--blue)}
+.a-notif__icon--deal{background:var(--success-soft);color:var(--success)}
+.a-notif__icon--ringkasan{background:#F3E8FF;color:#8B3DFF}
+.a-notif__icon--sistem{background:var(--bg-soft);color:var(--text-3)}
+.a-notif__body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.a-notif__body b{font-size:.88rem;color:var(--navy-800);line-height:1.3}
+.a-notif__body > span{font-size:.82rem;color:var(--text-2);line-height:1.45;overflow-wrap:anywhere}
+.a-notif__body time{font-size:.72rem;color:var(--text-3);margin-top:2px}
+.a-notif__dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--blue);margin-top:7px}
+.a-notif__del{flex:none;background:none;color:var(--text-3);font-size:.9rem;padding:5px;border-radius:7px;opacity:0;transition:all .15s}
+.a-notif__item:hover .a-notif__del,.a-notif__del:focus-visible{opacity:1}
+.a-notif__del:hover{color:var(--danger);background:var(--danger-soft)}
+.a-notif__empty{padding:36px 20px;text-align:center;color:var(--text-3);font-size:.88rem;line-height:1.75}
+.a-notif__empty i{font-size:1.7rem;display:block;margin-bottom:10px}
+.a-notif__empty code{background:var(--bg-soft);padding:2px 6px;border-radius:6px;font-size:.8rem}
+.a-notif__foot{padding:10px 16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.a-notif__clear{background:none;color:var(--text-3);font-size:.78rem;font-weight:600;display:inline-flex;gap:6px;align-items:center;padding:6px 9px;border-radius:8px}
+.a-notif__clear:hover{color:var(--danger);background:var(--danger-soft)}
+
+/* Panel "Notifikasi Terbaru" pada Dashboard */
+.a-notif__rows{list-style:none;margin:0;padding:0}
+.a-notif__row{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px dashed var(--border);cursor:pointer}
+.a-notif__row:last-child{border-bottom:none}
+.a-notif__row:hover{background:var(--bg-soft);border-radius:8px}
+.a-notif__row .a-notif__body b{font-size:.85rem;display:block}
+.a-notif__row .a-notif__body > span{font-size:.8rem;color:var(--text-3);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.a-notif__row.is-unread .a-notif__body b{color:var(--blue)}
+.a-notif__row.is-unread::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--blue);flex:none;margin-left:4px}
+.a-notif__row time{flex:none;font-size:.74rem;color:var(--text-3)}
+.a-notif__more{padding:10px 0;font-size:.8rem}
+@media (max-width:680px){
+  .a-notif{left:16px;right:16px;width:auto;top:calc(100% + 6px)}
+}
+
+/* ============================================================
+   v1.10 — RINGKASAN BULANAN OTOMATIS
+   ============================================================ */
+.rs-narasi{font-size:.95rem;line-height:1.75;color:var(--text);background:var(--blue-soft);border:1.5px solid rgba(var(--blue-rgb),.25);border-radius:var(--r-md);padding:14px 18px;margin-bottom:6px}
+.rs-metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:14px}
+.rs-metric{background:#fff;border:1px solid var(--border);border-radius:var(--r-md);padding:12px;display:flex;gap:10px;align-items:center}
+.rs-metric i{width:36px;height:36px;border-radius:10px;background:var(--bg-soft);color:var(--blue);display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:.9rem}
+.rs-metric b{font-family:var(--font-head);font-size:1.08rem;color:var(--navy-800);display:block;line-height:1.15}
+.rs-metric span{font-size:.7rem;color:var(--text-3);font-weight:600}
+.rs-delta{display:inline-flex;align-items:center;gap:5px;font-size:.7rem;font-weight:700;margin-top:5px;border-radius:99px;padding:3px 9px;width:max-content}
+.rs-delta--up{color:#0B7A4B;background:var(--success-soft)}
+.rs-delta--down{color:#B42318;background:var(--danger-soft)}
+.rs-delta--flat{color:var(--text-3);background:var(--bg-soft)}
+.rs-status{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:1024px){.rs-metrics{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:560px){.rs-metrics{grid-template-columns:repeat(2,1fr)}}
+
+/* ============================================================
+   v1.12 — KANBAN PROSPEK, BADGE MODERASI, TIM ADMIN, LOG AKTIVITAS
+   ============================================================ */
+.testi-form-wrap { max-width: 860px; margin: 0 auto; background: var(--card, #fff); border: 1px solid var(--border); border-radius: 18px; padding: 26px; box-shadow: var(--shadow, 0 10px 30px rgba(15, 23, 42, .06)); }
+
+/* --- Kanban prospek (v1.12) --- */
+.a-view-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.a-view-toggle button { border: 0; background: transparent; padding: 7px 14px; font-size: .82rem; font-weight: 600; color: var(--text-2); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.a-view-toggle button.is-active { background: var(--blue); color: #fff; }
+.kb-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
+.kb-col { background: var(--bg-soft, #F5F7FB); border: 1px solid var(--border); border-radius: 14px; padding: 10px; min-height: 180px; transition: border-color .15s, background .15s; }
+.kb-col.is-over { border-color: var(--blue); background: var(--blue-soft, #EAF1FF); }
+.kb-col__head { display: flex; align-items: center; justify-content: space-between; font-size: .82rem; font-weight: 700; color: var(--text-2); padding: 2px 4px 10px; }
+.kb-col__head .kb-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.kb-col__count { background: #fff; border: 1px solid var(--border); border-radius: 999px; min-width: 22px; text-align: center; font-size: .74rem; padding: 1px 7px; color: var(--text-3); }
+.kb-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; cursor: grab; box-shadow: 0 1px 3px rgba(15, 23, 42, .05); }
+.kb-card:active { cursor: grabbing; }
+.kb-card.is-drag { opacity: .45; }
+.kb-card__name { font-weight: 700; font-size: .86rem; color: var(--navy-800, #1E293B); }
+.kb-card__meta { font-size: .74rem; color: var(--text-3); margin-top: 3px; }
+.kb-card__due { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 700; margin-top: 6px; padding: 2px 8px; border-radius: 999px; }
+.kb-card__due--late { background: #FEE2E2; color: #B91C1C; }
+.kb-card__due--today { background: #FEF3C7; color: #92400E; }
+.kb-card__acts { display: flex; gap: 6px; margin-top: 8px; }
+.kb-card__acts .icon-btn { width: 26px; height: 26px; font-size: .74rem; }
+@media (max-width: 1100px) { .kb-board { grid-template-columns: repeat(5, minmax(200px, 1fr)); } }
+
+/* --- Badge moderasi + tombol setujui testimoni (v1.12) --- */
+.badge--pending { background: #FEF3C7; color: #92400E; }
+.badge--approved { background: #D1FAE5; color: #065F46; }
+
+/* --- Pengingat jatuh tempo di kartu tabel prospek (v1.12) --- */
+.fu-due { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.fu-due--late { background: #FEE2E2; color: #B91C1C; }
+.fu-due--today { background: #FEF3C7; color: #92400E; }
+
+/* --- Peran di bilah pengguna admin (v1.12) --- */
+.a-user__role { display: inline-block; font-size: .66rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: middle; }
+.a-user__role--superadmin { background: #D1FAE5; color: #065F46; }
+.a-user__role--editor { background: #DBEAFE; color: #1D4ED8; }
+
+/* --- Tim admin (v1.12) --- */
+.tim-list { list-style: none; margin: 0; padding: 0; }
+.tim-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--border); }
+.tim-list li:last-child { border-bottom: 0; }
+.tim-list .tim-mail { flex: 1; min-width: 0; font-weight: 600; font-size: .92rem; color: var(--navy-800, #1E293B); overflow-wrap: anywhere; }
+.tim-list select.status-select { max-width: 170px; }
+
+/* --- Log aktivitas (v1.12) --- */
+.au-changes { font-size: .76rem; color: var(--text-3); margin-top: 3px; }
+.au-changes code { background: var(--bg-soft, #F5F7FB); border-radius: 6px; padding: 1px 5px; }
+.tag--insert { background: #D1FAE5; color: #065F46; }
+.tag--update { background: #DBEAFE; color: #1D4ED8; }
+.tag--delete { background: #FEE2E2; color: #B91C1C; }

@@ -17,6 +17,414 @@ file HTML terkait dan angka `CACHE` di `sw.js`, lalu push. Alur lengkap:
 ## [Unreleased]
 Belum ada — perubahan berikutnya dicatat di sini sebelum dirilis.
 
+## [1.12.1] — 2026-12-24 — Aktivasi Cadangan Otomatis & Pemantauan Error (OPS)
+
+### Ditambahkan
+- **Tab "Cadangan & Pemantauan" di Pengaturan Website** — satu tempat
+  untuk memastikan semua perlindungan OPS: status **Sentry**
+  (Aktif/Nonaktif, sesuai `SENTRY_DSN` di js/config.js) dengan tombol
+  **"Kirim error uji"** (mengirim event info ke Sentry bila aktif —
+  cek sentry.io → Issues dalam ±30 detik; memberi panduan bila belum),
+  status analitik Umami/Plausible, panduan 3 langkah aktivasi
+  **cadangan mingguan GitHub Actions** (secret `SUPABASE_DB_URL` dari
+  URI Session pooler), petunjuk monitor uptime, dan pengingat drill
+  restore kuartalan. Tab hanya menampilkan status & panduan — tidak
+  menulis database, aman untuk semua peran.
+
+### Diperbaiki
+- **Workflow backup diperkuat sebelum dipakai di produksi.**
+  `.github/workflows/backup.yml` kini: memvalidasi secret (gagal cepat
+  dengan petunjuk bila kosong), **memperingatkan koneksi langsung
+  `db.<ref>.supabase.co`** (project Supabase baru IPv6-only — runner
+  GitHub Actions tidak punya IPv6 → dump pasti gagal "Network is
+  unreachable"; instruksi memakai URI **Session pooler**), uji koneksi
+  `psql` dengan 3 kemungkinan penyebab bila gagal, memasang
+  postgresql-client versi terbaru via PGDG (mencegah pg_dump menolak
+  server yang lebih baru), gzip dump penuh, **pemeriksaan kewarasan**
+  (ukuran + jumlah tabel + blok data COPY), ringkasan isi cadangan di
+  halaman run (GitHub Step Summary) berikut perintah pemulihan, dan
+  artifact berisi `cadangan-*.sql.gz` + `skema-*.sql` (retensi 90 hari).
+- **Label rilis Sentry tidak lagi tertinggal** saat versi naik:
+  `release` kini diambil dari `APP_VERSION` di js/config.js (kunci baru),
+  bukan teks keras.
+
+### Diubah
+- **Dokumen cadangan menemani aktivasi**: docs/DR-BCP.md — bagian 3.1
+  kini "Mingguan OTOMATIS via GitHub Actions" (3 langkah aktivasi +
+  alasan pooler), drill restore kuartalan memakai artifact, Skenario C
+  memulihkan dari `pg_dump` sekali jalan; VERIFIKASI-PRODUKSI.md —
+  checklist secret cadangan/pemantauan + smoke test tab baru;
+  PANDUAN-LENGKAP.md §18.7–18.8 diperluas.
+- Cache service worker & `?v=` dinaikkan ke `1.12.1` untuk aset yang
+  berubah (config.js, core.js, admin-settings.js di 13 halaman);
+  meta cadangan JSON ikut `1.12.1`.
+- Uji Playwright: #8 memegang versi baru; **Uji #21** — tab Cadangan &
+  Pemantauan (badge jujur Nonaktif saat belum dikonfigurasi, panduan
+  secret lengkap: SUPABASE_DB_URL / Session pooler / Run workflow /
+  sentry.io, tombol uji error tanpa Sentry memberi arahan tanpa crash).
+
+## [1.12.0] — 2026-12-24 — Tata Kelola & Pertumbuhan (10 rekomendasi lanjutan)
+
+### Ditambahkan
+- **Log Aktivitas (audit trail)** — tabel `audit_log` + trigger server pada
+  9 tabel (kategori, aplikasi, prospek, follow-up, testimoni, FAQ, artikel,
+  pengaturan, tim admin): siapa, kapan, baris apa, dan kolom apa yang
+  berubah (nilai dulu → sesudah). Seksi baru "Log Aktivitas" di panel
+  (cari, filter aksi/tabel, ekspor CSV, pembersihan log >90 hari khusus
+  superadmin). Kiriman formulir publik tercatat sebagai `(publik)`.
+  Mode Demo menulis jejak setara di data layer demo.
+- **Peran admin: Superadmin vs Editor** — kolom `admins.role` +
+  `is_superadmin()`; tab baru "Tim Admin" (Pengaturan Website): daftar
+  admin, ubah peran, tambah via email (akun harus sudah mendaftar),
+  hapus — dengan penjaga "minimal satu superadmin" dan "tidak dapat
+  menurunkan/hapus diri sendiri" di RPC server. Editor dibatasi di RLS:
+  boleh menambah/mengubah, tidak boleh menghapus data, menulis
+  pengaturan, atau mengelola tim; panel menyembunyikan/menandai aksi
+  terkait (lencana peran di bilah pengguna).
+- **Anti-spam level database** — trigger BEFORE INSERT pada `inquiries`:
+  menolak duplikat konten dalam 10 menit, maks 5 permintaan/jam per
+  pengirim, dan rem mendesak 30/jam global — bekerja walau bot melewati
+  Turnstile/Edge Function (pesan penolakan berbahasa Indonesia).
+- **Kanban pipeline prospek** — tampilan baru di Manajemen Prospek:
+  5 kolom status, seret-letakkan kartu untuk pindah status (plus tombol
+  panah), badge follow-up jatuh tempo pada kartu & tabel.
+- **Jatuh tempo follow-up + pengingat otomatis** — kolom `follow_ups.due_at`;
+  formulir follow-up kini punya kolom jatuh tempo; saat panel dibuka
+  dibuat 1 notifikasi ringkas per hari bila ada follow-up telat/H-3.
+- **Moderasi testimoni** — kolom `testimonials.approved`; formulir baru
+  "Bagikan Pengalaman Anda" di halaman Kontak (kiriman dipaksa
+  `approved=false` oleh kebijakan RLS + validasi panjang); tabel
+  testimoni admin menampilkan badge Menunggu/Disetujui + tombol setujui;
+  tampilan publik hanya memuat yang aktif + disetujui.
+- **Unduh sitemap.xml & feed.xml dari data nyata** (Seksi Artikel) —
+  XML dirakit dari kategori/aplikasi/artikel terkini untuk diunggah ke
+  root situs; tag RSS autodiscovery ditambahkan di beranda & blog.
+- **Analitik & pemantau error opsional** — kunci `ANALYTICS_SRC` /
+  `ANALYTICS_WEBSITE_ID` (Umami/Plausible) dan `SENTRY_DSN` di
+  js/config.js; tanpa konfigurasi tidak ada permintaan jaringan sama sekali.
+- **Backup otomatis mingguan** — workflow baru
+  `.github/workflows/backup.yml` (pg_dump Minggu 08.00 WIB, artifact
+  retensi 90 hari + dump skema terpisah); panduan aktivasi satu secret.
+- **Uji Playwright #16–#20**: log aktivitas, tim admin, kanban,
+  moderasi testimoni publik→setujui, unduh feed/sitemap.
+
+### Diperbaiki
+- Statistik beranda & pengaturan kini sama-sama jujur: tab SEO tidak
+  mengizinkan editor mengubah pengaturan (konsisten RLS v1.12).
+
+### Diubah
+- Cache service worker & `?v=` dinaikkan ke `1.12` untuk seluruh aset
+  yang berubah; versi cadangan JSON meta kini `1.12.0`.
+- SQL baru: `sql/peningkatan-v1.12.sql` (idempoten, laporan OK/GAGAL
+  per langkah, verifikasi + rollback di bagian akhir).
+
+## [1.11.1] — 2026-12-24 — Perbaikan "permission denied for table monthly_summaries"
+
+### Diperbaiki
+- **Root cause ditangani di SQL.** Berkas baru `sql/perbaikan-ringkasan.sql`
+  memperbaiki error *"Gagal memuat ringkasan — permission denied for table
+  monthly_summaries"* (dan versi `notifications`-nya): tabelnya ada, tetapi
+  peran `anon`/`authenticated` tidak mendapat hak akses (GRANT) — lazim di
+  Supabase bila SQL dieksekusi lewat sesi peran `supabase_admin` sehingga
+  default privileges tidak terpasang. Skrip memulihkan pemilik tabel ke
+  `postgres`, memasang GRANT SELECT/INSERT/UPDATE/DELETE untuk kedua tabel,
+  memperbarui default privileges, memastikan RLS + 6 kebijakan, trigger
+  notifikasi, dan pendaftaran realtime — setiap langkah dilaporkan
+  "OK/GAGAL" terpisah dan aman dijalankan berulang (pola sama dengan
+  `sql/perbaikan-policy.sql` v2).
+- **`sql/notifikasi-ringkasan.sql` kini mandiri GRANT** — berkas migrasi
+  asli juga memasang GRANT eksplisit + pemilik `postgres`, sehingga
+  pemasangan baru tidak dapat mengulang masalah yang sama.
+
+### Diubah
+- **Pesan galat panel yang mengarahkan, bukan sekadar merah.** Ringkasan
+  Bulanan dan dropdown lonceng kini membedakan dua kondisi: tabel *belum
+  ada* (arah ke `notifikasi-ringkasan.sql`) vs tabel *ada tetapi GRANT
+  kurang* (arah ke `perbaikan-ringkasan.sql`), lengkap dengan instruksi
+  muat ulang Ctrl+Shift+R — alih-alih menampilkan teks mentah
+  "permission denied".
+- Cache service worker & `?v=` dinaikkan ke `1.11.1` (hanya
+  `admin.html`, `admin-notifikasi.js`, `admin-ringkasan.js` yang berubah).
+- Uji Playwright #8 (PWA) disesuaikan ke aset `?v=1.11.1` — seluruh
+  15 uji hijau.
+
+## [1.11.0] — 2026-12-24 — View Aplikasi per Kategori & Statistik Beranda yang Jujur
+
+### Ditambahkan
+- **View "Lihat Aplikasi" pada Admin > Manajemen Kategori.** Setiap
+  baris kategori kini punya tombol ikon mata, dan angka pada kolom
+  *Jml Aplikasi* ikut bisa diklik — keduanya membuka **modal daftar
+  aplikasi yang benar-benar ada** di kategori tersebut: thumbnail,
+  nama, badge unggulan/demo terpasang, status, harga, dan jumlah
+  dilihat. Modal menampilkan deskripsi kategori, jumlah aplikasi
+  terdaftar di kaki modal, tautan langsung "kelola di Manajemen
+  Aplikasi" (#/aplikasi), dan dapat ditutup via tombol Tutup, klik
+  di luar modal, atau **Esc**. Kategori tanpa aplikasi menampilkan
+  keadaan kosong yang jelas. Data aplikasi dimuat sekali bersama
+  kategori (satu `Promise.all`), bekerja identik pada Mode Demo dan
+  Supabase.
+- **Catatan kejujuran statistik di beranda** — di bawah kartu
+  statistik kini berbunyi: *"Semua angka dihitung otomatis dari
+  katalog & penggunaan nyata — diperbarui sendiri, bukan angka
+  hiasan."* (CSS `.stats__note` baru).
+- **Uji Playwright ke-15**: modal "Lihat Aplikasi" — angka kategori
+  bisa diklik, tabel terisi baris nyata, kaki modal mencantumkan
+  jumlah, tutup via tombol & Esc; ditambah asersi statistik jujur
+  pada Uji 1 (keempat kartu terisi, chip hero berangka, teks
+  "1.500+ Pengguna" / "120+ Proyek" tidak boleh ada lagi).
+
+### Diubah
+- **Statistik beranda kini 100% JUJUR (dihitung dari data nyata).**
+  Kartu *Total Pengguna* (sebelumnya angka manual `1500` tanpa
+  bukti) diganti **Total Dilihat** — akumulasi `view_count` nyata
+  seluruh aplikasi. Kartu *Proyek Selesai* (sebelumnya angka manual
+  `120`) kini **dihitung otomatis** = jumlah aplikasi berstatus
+  "Tersedia" (satu aplikasi selesai = satu proyek). *Total Aplikasi*
+  dan *Total Kategori* tetap dihitung dari katalog. Dua chip di hero
+  visual (sebelumnya "1.500+ Pengguna" / "120+ Proyek" statis) kini
+  diisi JS dengan angka katalog nyata: "N Aplikasi — siap pakai &
+  teruji" dan "M Kategori — beragam bidang & jenis sistem".
+- **Admin > Pengaturan Website**: kolom angka manual *"Statistik:
+  Total Pengguna"* dan *"Statistik: Total Proyek Selesai"* DIHAPUS
+  dari tab SEO (label tab kini "SEO"), diganti catatan bahwa
+  statistik beranda dihitung otomatis dari katalog — tidak ada lagi
+  celah menampilkan angka yang tidak bisa dibuktikan.
+- `js/demo-data.js` & `sql/supabase-schema.sql`: kunci seed
+  `stats_users` / `stats_projects` dihapus. Kunci lama yang tersisa
+  di database produksi hanya tidak terpakai (tidak berbahaya).
+- Versi aset `?v=1.10` → `?v=1.11` di seluruh halaman; cache service
+  worker naik ke `aplikasiku-nd-v1.11`; indikator versi panel admin →
+  v1.11.0; `package.json` → 1.11.0; meta cadangan JSON → 1.11.0;
+  `js/admin-dashboard.js` → v1.11, `js/admin-settings.js` → v1.11,
+  `js/page-home.js` → v1.11.
+
+## [1.10.0] — 2026-12-24 — Notifikasi Dashboard & Ringkasan Bulanan Otomatis
+
+### Ditambahkan
+- **Pusat notifikasi dashboard (lonceng).** Tombol lonceng baru pada
+  bilah atas panel admin dengan **badge jumlah belum dibaca** (maks
+  "99+"), dropdown daftar notifikasi lengkap dengan ikon per tipe,
+  waktu relatif ("2 jam lalu"), penanda titik biru untuk yang belum
+  dibaca, aksi per item (klik = tandai dibaca + langsung menuju seksi
+  terkait; hapus satu), **"Tandai semua dibaca"**, dan **"Hapus yang
+  sudah dibaca"** (dengan modal konfirmasi). Dropdown tutup saat klik
+  di luar / tekan **Esc**; animasi lonceng bergetar saat notifikasi
+  baru tiba (menghormati `prefers-reduced-motion`).
+- **Sumber notifikasi otomatis.** (1) *Prospek baru masuk* — inquiry
+  baru menimbulkan notifikasi "Permintaan konsultasi baru";
+  (2) *Prospek Deal!* — perubahan status menjadi Deal menimbulkan
+  notifikasi; (3) *Ringkasan bulanan otomatis* — setiap kali
+  ringkasan baru dibuat; (4) *sistem* — info umum. Pada **Mode
+  Supabase** notifikasi inquiry/deal dibuat oleh **TRIGGER database**
+  (`sql/notifikasi-ringkasan.sql`, security definer) sehingga tetap
+  tercatat walau dashboard ditutup — pengunjung anon tetap tidak bisa
+  menyuntik notifikasi (tidak ada policy insert anon). Pada **Mode
+  Demo** penyuntikan dilakukan lapisan data (localStorage).
+- **Notifikasi REALTIME.** Langganan `postgres_changes` tabel
+  `notifications` baru: baris yang masuk langsung menaikkan badge,
+  menampilkan toast, dan menggoyangkan lonceng TANPA memuat ulang.
+  Mode Demo memakai event `storage` (sinkron antar-tab peramban).
+  Nama channel realtime kini **unik per langganan** agar modul
+  dashboard & notifikasi dapat berlangganan bersamaan tanpa konflik.
+- **Panel "Notifikasi Terbaru" pada Dashboard** (menggantikan baris
+  tunggal Aktivitas): 6 notifikasi terakhir dengan penanda belum
+  dibaca + tombol "Lihat Semua" yang membuka pusat notifikasi.
+- **Ringkasan bulanan OTOMATIS.** Setiap panel admin dibuka, generator
+  menghitung ringkasan seluruh bulan *tertutup* (hingga bulan lalu,
+  maks 12 bulan) yang belum tersimpan — langsung dari data nyata
+  inquiries/applications/follow_ups — lalu menyimpannya sebagai
+  snapshot `monthly_summaries` dan menimbulkan SATU notifikasi.
+  Metrik per bulan: Prospek Masuk, Deal, Konversi (%), Follow-up,
+  Aplikasi Baru, Aplikasi Diperbarui, Kebutuhan Teratas + komposisi
+  status di kolom `detail` (jsonb).
+- **Seksi menu baru "Ringkasan Bulanan"** (ikon kalender): (1) kartu
+  bulan *berjalan* dengan data LANGSUNG + delta naik/turun vs bulan
+  lalu; (2) panel sorotan ringkasan bulan lalu berisi narasi siap
+  salin ("Salin Teks Ringkasan" ke clipboard) + tombol Ekspor CSV;
+  (3) tabel riwayat seluruh snapshot tersimpan + modal detail (status
+  breakdown, aplikasi baru terpopuler) + tombol **"Buat Ringkasan
+  Sekarang"** (pemeriksaan manual) + **"Ekspor CSV Semua"** (BOM
+  UTF-8, pemisah titik-koma — format Excel Indonesia).
+- **`sql/notifikasi-ringkasan.sql`** (AMAN diulang): tabel
+  `notifications` + `monthly_summaries` (periode unik), RLS hanya
+  admin, trigger notifikasi inquiry/deal, penggabungan ke publication
+  `supabase_realtime` + replica identity full, blok verifikasi &
+  rollback. Tanpa SQL ini admin masih bisa login — seksi menampilkan
+  petunjuk, bukan crash.
+- **Cadangan JSON kini memuat 11 tabel** — tambah `notifications` dan
+  `monthly_summaries`. Pembacaan tabel dibuat tahan-gagal: tabel yang
+  belum ada tidak menggagalkan cadangan.
+- **Uji Playwright baru (kini 14)**: (13) pusat notifikasi — badge,
+  dropdown, tandai semua dibaca; (14) ringkasan bulanan — generator
+  otomatis mengisi riwayat, narasi, ekspor CSV.
+
+### Diubah
+- `js/supabase.js`: API baru kedua mode — `getNotifications`,
+  `getUnreadCount`, `createNotification`, `markNotificationRead`,
+  `markAllNotificationsRead`, `deleteNotification`,
+  `deleteReadNotifications`, `getMonthlySummaries`,
+  `upsertMonthlySummary`; Mode Demo menambah migrasi tabel
+  `notifications` + `monthly_summaries` dan kaitan notifikasi pada
+  `createInquiry`/`updateInquiry`.
+- `js/admin-dashboard.js`: render dashboard memuat panel notifikasi;
+  header versi v1.10.
+- Versi aset `?v=1.9` → `?v=1.10` di seluruh halaman; cache service
+  worker naik ke `aplikasiku-nd-v1.10` (+ precache
+  `js/admin-notifikasi.js`, `js/admin-ringkasan.js`); indikator versi
+  panel admin → v1.10.0; `package.json` → 1.10.0; meta cadangan JSON →
+  1.10.0; `sitemap.xml` lastmod → 2026-12-24.
+
+## [1.9.0] — 2026-12-24 — Grafik Statistik Realtime & Ekspor Lengkap
+
+### Ditambahkan
+- **Grafik statistik dashboard yang mengikuti data REALTIME.** Panel
+  "Grafik Statistik" baru pada Admin > Dashboard memuat 4 grafik SVG
+  murni (tanpa pustaka eksternal, tetap berjalan pada Mode Demo
+  `file://`): (1) *Prospek per Bulan* — batang vertikal 6 bulan
+  terakhir; (2) *Status Prospek* — donat + legenda persentase; (3)
+  *Aplikasi per Kategori* — batang horizontal; (4) *Aplikasi
+  Terpopuler* — batang horizontal berdasarkan `view_count`.
+- **Mode realtime sungguhan (Supabase Realtime).** `DB.subscribeRealtime`
+  berlangganan `postgres_changes` untuk tabel inquiries, applications,
+  categories, testimonials, faqs, posts — setiap perubahan data
+  menyegarkan kartu statistik, grafik, dan tabel dashboard TANPA memuat
+  ulang halaman. Penanda status hijau "Realtime aktif" / oranye
+  "Auto-refresh 60 dtk" tampil pada kepala panel. `sql/realtime-
+  dashboard.sql` (AMAN diulang) menggabungkan 6 tabel ke publication
+  `supabase_realtime` + `replica identity full` — WAJIB dijalankan di
+  Supabase SQL Editor, karena secara bawaan publication kosong dan
+  berlangganan tanpa langkah ini tidak menerima event apa pun. Event
+  menghormati RLS: hanya admin yang menerima baris inquiries.
+- **Jaring pengaman pembaruan**: polling 60 detik otomatis (dimatikan
+  selagi langganan SUBSCRIBED, menyala lagi pada CHANNEL_ERROR/TIMED
+  OUT/CLOSED), tombol "Muat Ulang" manual, dan teks "Diperbarui
+  HH:MM:SS". Mode Demo memakai polling karena tidak ada server.
+- **Ekspor CSV pada Admin > Aplikasi.** Tombol "Ekspor CSV" mengunduh
+  seluruh aplikasi yang cocok dengan pencarian aktif sebagai
+  `aplikasi-aplikasikund-<tanggal>.csv` (13 kolom: nama, kategori,
+  status, tipe harga, harga, unggulan, demo terpasang, data contoh,
+  jumlah dilihat, slug, URL publik, deskripsi singkat, tanggal dibuat).
+  Memakai helper `exportCSV` v1.8 (BOM UTF-8, CRLF, pemisah
+  titik-koma). Penyusun baris diekspor sebagai
+  `APND.admin.buildAppsExportRows()` agar dapat diuji.
+- **Tab "Data & Cadangan" pada Admin > Pengaturan Website.** Tombol
+  "Ekspor Semua Data (JSON)" mengunduh SELURUH isi database (kategori,
+  aplikasi, demo terpasang, prospek, follow-up, testimoni, FAQ, artikel,
+  pengaturan) sebagai `cadangan-aplikasikund-<tanggal>.json` lengkap
+  dengan meta (mode, waktu, akun) — cadangan DR/BCP satu klik tanpa
+  baris perintah, memakai `DB.fetchTable()` baru; akses tetap dijaga
+  RLS. Panduan rutinitas tertaut ke docs/DR-BCP.md.
+- **`docs/VERIFIKASI-PRODUKSI.md`** — checklist deploy + verifikasi pasca
+  deploy (fungsi, SQL, keamanan, SEO, PWA, kinerja) untuk tahap rilis.
+- **Uji Playwright baru** (kini 12): (10) dashboard memuat 4 grafik +
+  kartu statistik terisi; (11) ekspor CSV aplikasi — builder + unduhan
+  nyata dengan nama berkas & header benar; (12) cadangan JSON — helper
+  `fetchTable` mengembalikan seluruh tabel demo & format meta benar.
+
+### Diubah
+- `js/admin-dashboard.js` ditulis ulang: render terbagi kerangka ->
+  `loadAndPaint()` agar refresh realtime tidak mem-flash skeleton;
+  langganan/polling dibersihkan tiap render (tanpa kebocoran channel).
+- `js/supabase.js`: tambah `subscribeRealtime`, `unsubscribeRealtime`,
+  `fetchTable` pada KEDUA mode (Supabase + Demo).
+- Versi aset `?v=1.8` → `?v=1.9` di seluruh halaman; cache service
+  worker naik ke `aplikasiku-nd-v1.9` (+ precache `js/charts.js`);
+  indikator versi panel admin → v1.9.0; `package.json` → 1.9.0.
+
+## [1.8.0] — 2026-12-24 — Ekspor Prospek, Mode Offline & Data Demo Lengkap
+
+### Ditambahkan
+- **Ekspor CSV pada Admin > Prospek.** Tombol "Ekspor CSV" mengunduh
+  seluruh baris yang cocok dengan filter aktif (pencarian + status) —
+  bukan hanya yang terlihat di layar — sebagai berkas
+  `prospek-aplikasikund-<tanggal>.csv`. Berkas memakai BOM UTF-8, akhir
+  baris CRLF, dan pemisah titik-koma agar terbuka rapi langsung di
+  Excel Indonesia (koma tak bisa jadi pemisah karena dipakai tanda
+  desimal); nilai berisi koma/quote/baris baru otomatis dikutip sesuai
+  aturan CSV. Helper `APND.admin.exportCSV()` bersifat umum di
+  `admin-core.js` sehingga modul lain dapat memakainya.
+- **Data contoh prospek untuk Mode Demo** — 4 inquiry (sekolah, yayasan,
+  CV, koperasi; status Baru/Dihubungi/Negosiasi/Deal) + 3 riwayat
+  follow-up. Sebelumnya dashboard dan modul Prospek selalu kosong saat
+  Mode Demo sehingga alur CRM tidak bisa dicoba calon pengelola.
+- **Halaman offline** (`offline.html`, standar PWA): ditampilkan service
+  worker saat navigasi gagal karena koneksi terputus dan halaman tidak
+  ada di cache — menggantikan 404.html pada kasus itu (respons 404
+  sungguhan dari hosting tetap ditampilkan apa adanya). Halaman berdiri
+  sendiri (CSS inline, ikon SVG inline, tanpa CDN/font/JS eksternal),
+  menyediakan tombol Coba Lagi + Buka Halaman Tersimpan, dan **kembali
+  otomatis** saat koneksi pulih (indikator status online/offline dengan
+  `aria-live`). Terdaftar di PRECACHE service worker.
+- **Uji Playwright baru** (`tests/standar.spec.js`, kini 9 uji): (7)
+  halaman legal tampil + tautan footer; (8) berkas offline.html tersaji
+  dan terdaftar di precache SW versi baru; (9) ekspor CSV menghasilkan
+  unduhan dengan nama, header, dan isi yang benar (diauji langsung pada
+  helper di browser sungguhan).
+- **Preconnect CDN** `cdnjs.cloudflare.com` (Font Awesome) dan
+  `cdn.jsdelivr.net` (supabase-js) pada semua halaman yang memakainya —
+  koneksi ke CDN mulai dibangun lebih awal (perf).
+
+### Diubah
+- Versi aset `?v=1.7` → `?v=1.8` di seluruh halaman; cache service
+  worker naik ke `aplikasiku-nd-v1.8` (precache + offline.html); indikator
+  versi panel admin → v1.8.0; `package.json` → 1.8.0; `<lastmod>`
+  sitemap → 2026-12-24.
+
+## [1.7.0] — 2026-12-23 — Standarisasi Digital (SEO, A11Y, Keamanan, PWA)
+
+### Diperbaiki
+- **Judul halaman semuanya identik (SEO-001).** Sejak fitur SEO Title di
+  Pengaturan Website diperkenalkan, `applyGlobalUI()` menimpa `<title>`
+  SEMUA halaman dengan judul global — Google melihat ratusan halaman
+  berjudul sama. Kini hanya beranda (data-page="home") yang memakai judul
+  SEO global; halaman lain kembali memakai judul spesifik miliknya
+  (cth. "Katalog Aplikasi — Aplikasiku.nd", "Tentang Kami — Aplikasiku.nd").
+- **Pesan error teknis tampil ke pengunjung.** Membuka
+  `demo.html?app=<teks-acak>` menampilkan `invalid input syntax for type
+  uuid` mentah dari database. Halaman demo & detail kini menerjemahkannya
+  menjadi pesan ramah ("Tautan demo tidak valid…") dengan tombol kembali
+  ke katalog.
+- **Ikon PWA `maskable-512.png` 404.** manifest.webmanifest merujuk
+  `assets/img/icons/maskable-512.png` tetapi berkasnya tidak pernah ada —
+  Android menyembunyikan aplikasi yang di-install tanpa ikon maskable.
+  Kini dihasilkan dari logo resmi (logo 72% di kanvas navy penuh,
+  aman terhadap pemotongan bentuk apapun).
+- **apple-touch-icon memakai ikon 192px** — kini ikon khusus
+  `apple-touch-icon.png` 180×180 sesuai standar iOS.
+- **favicon.ico tidak ada** — peramban lama/solusi desktop meminta
+  `/favicon.ico` dan mendapat 404. Kini tersedia (16+32+48).
+
+### Ditambahkan
+- **Halaman Syarat & Ketentuan** (`syarat-ketentuan.html`) — 12 bagian:
+  definisi, ruang lingkup, aturan penggunaan demo, pemesanan & pembayaran,
+  pelaksanaan proyek, garansi & dukungan, HKI, tanggung jawab pengguna,
+  batasan tanggung jawab, pengakhiran, perubahan ketentuan, hukum RI.
+  Tertaut di footer semua halaman, 404, dan sitemap.
+- **Header keamanan standar** — `_headers` (Cloudflare Pages) dan
+  `vercel.json` kini mengirim: X-Frame-Options SAMEORIGIN, nosniff,
+  Referrer-Policy, Permissions-Policy, HSTS 1 tahun; plus aturan cache
+  terpisah untuk aset dan `no-cache` untuk sw.js.
+- **Aksesibilitas (A11Y)** — skip-link "Langsung ke konten utama" di semua
+  halaman; toast diberi `aria-live`/`role=status` agar dibaca pembaca
+  layar; modal konfirmasi mendukung tombol **Esc** dan jebakan fokus Tab;
+  animasi `reveal` menghormati `prefers-reduced-motion` dan kini punya
+  jaring pengaman: bila IntersectionObserver tidak pernah bekerja sama
+  sekali, seluruh konten tetap tampil setelah 3 detik (tidak ada lagi
+  bagian halaman yang hilang).
+- **UX** — tombol *kembali ke atas* (muncul setelah gulir 600px, di atas
+  tombol WhatsApp) dan *monitor koneksi*: toast peringatan saat internet
+  terputus dan notifikasi saat pulih.
+- **README.md** — ikhtisar proyek, struktur berkas, dan alur deploy cepat.
+- Indikator **versi panel** di bilah bawah sidebar admin (v1.7.0).
+- `sitemap.xml` memuat `<lastmod>` dan URL halaman Syarat & Ketentuan.
+
+### Diubah
+- Versi aset `?v=1.6` → `?v=1.7` di seluruh halaman; `CACHE` service
+  worker naik ke `aplikasiku-nd-v1.7` dengan daftar precache baru
+  (syarat-ketentuan.html, favicon.ico, apple-touch-icon, maskable-512).
+- manifest.webmanifest memuat `id` unik (`/?source=pwa`) sesuai standar
+  PWA agar instalasi lama dan baru teridentifikasi sebagai aplikasi sama.
+
 ## [1.6.2] — 2026-12-13 — SQL Webhook Berdiri Sendiri
 
 ### Diperbaiki

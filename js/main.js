@@ -33,6 +33,8 @@
     document.querySelectorAll("[data-nav]").forEach(function (a) {
       if (a.dataset.nav === document.body.dataset.page) { a.classList.add("is-active"); a.setAttribute("aria-current", "page"); }
     });
+    initBackToTop();
+    initConnectionMonitor();
     /* PENTING: kegagalan memuat pengaturan/kategori TIDAK BOLEH membatalkan
        boot halaman — kalau dibatalkan, initLogin tidak pernah terpasang dan
        tombol "Masuk" mati (tidak bereaksi). Karena itu tiap Promise diberi
@@ -66,4 +68,46 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
+
+  /* ============ UX-002: tombol kembali ke atas ============
+     Muncul setelah halaman digulir cukup jauh; membantu navigasi
+     pada halaman panjang (katalog, blog, detail). */
+  function initBackToTop() {
+    if (document.querySelector(".back-to-top")) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "back-to-top";
+    b.setAttribute("aria-label", "Kembali ke atas");
+    b.title = "Kembali ke atas";
+    b.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
+    var toggle = function () { b.classList.toggle("is-visible", window.scrollY > 600); };
+    window.addEventListener("scroll", toggle, { passive: true });
+    toggle();
+    b.addEventListener("click", function () {
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); }
+      catch (e) { window.scrollTo(0, 0); }
+    });
+    document.body.appendChild(b);
+  }
+
+  /* ============ UX-003: monitor koneksi internet ============
+     Memberi tahu pengunjung saat koneksi terputus — halaman yang sudah
+     terbuka tetap tampil (dari cache PWA), tetapi data baru dari
+     Supabase tidak bisa dimuat sampai koneksi pulih. */
+  function initConnectionMonitor() {
+    var wasOffline = false;
+    function announce() {
+      if (!navigator.onLine) {
+        wasOffline = true;
+        UI.toast("warning", "Koneksi terputus",
+          "Anda sedang offline — halaman tampil dari cache dan data terbaru tidak dapat dimuat.", 6000);
+      } else if (wasOffline) {
+        wasOffline = false;
+        UI.toast("success", "Koneksi pulih", "Internet kembali tersambung. Muat ulang halaman untuk data terbaru.", 5000);
+      }
+    }
+    window.addEventListener("offline", announce);
+    window.addEventListener("online", announce);
+    if (!navigator.onLine) announce();
+  }
 })();

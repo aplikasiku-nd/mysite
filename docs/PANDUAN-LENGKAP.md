@@ -174,14 +174,14 @@ Fitur ini menambahkan demo yang **bisa dicoba langsung oleh pengunjung** dari we
 - **Logo, favicon & identitas**: tab *Identitas & Logo* — unggah logo utama (navbar), logo putih (footer), favicon, dan gambar Open Graph; berkas tersimpan di Storage folder `brand/`. Klik *Pilih Gambar* → terunggah → *Simpan Identitas*. Tombol *Hapus* mengosongkan slot (kembali ke logo bawaan).
 - **Warna tema situs**: tab *Tampilan & Warna* — pilih 1 dari 6 preset atau atur warna kustom; pratinjau langsung tampil sebelum disimpan. Opsi *Gaya Navbar* mengubah navbar menjadi gelap (navy). *Kembalikan Bawaan* mereset ke Electric Blue.
 - **Kontak & media sosial**: tab *Kontak & Sosial* — email, jam operasional, alamat, serta tautan Instagram/Facebook/LinkedIn/TikTok/YouTube. Mengosongkan tautan menyembunyikan ikonnya di footer.
-- **SEO & statistik**: tab *SEO & Statistik* — SEO title, meta description, domain produksi (canonical/OG), dan angka statistik beranda.
+- **SEO**: tab *SEO* — SEO title, meta description, dan domain produksi (canonical/OG). Sejak v1.11 angka statistik beranda tidak diisi di sini lagi — semuanya dihitung otomatis dari katalog.
 - **Koneksi Supabase dari panel**: tab *Koneksi Supabase* — tempel Project URL & anon key, klik *Uji Koneksi* (mengecek tabel dan bucket storage), lalu *Simpan & Hubungkan* (halaman dimuat ulang dalam mode Supabase). Koneksi ini bersifat per-browser; untuk produksi permanen isi `js/config.js` (Bagian 3). Tombol *Putuskan* menghapus override dan kembali ke Mode Demo.
 - **Headline beranda & CTA**: menu **Manajemen Konten** → *Hero Halaman Beranda* dan *Call to Action Beranda*.
 - **Testimoni & FAQ**: menu **Manajemen Konten** — atur aktif/nonaktif dengan saklar, tambah/edit/hapus bebas.
 - **Prospek (pelanggan potensial)**: menu **Manajemen Prospek** — setiap pengiriman formulir muncul di sini dengan status `Baru`. Alur kerja: ubah status ke `Dihubungi` → catat hasil di **follow-up** (dengan tanggal) → `Negosiasi` → `Deal` atau `Tidak Lanjut`. Tombol WhatsApp di tabel/detail prospek membuka chat dengan nomor pemohon.
 - **Artikel blog**: menu **Artikel / Blog** → tulis judul, ringkasan, konten (paragraf dipisah baris kosong; baris berawalan `- ` menjadi daftar), lalu publikasikan.
-- **Statistik beranda**: angka *Total Pengguna* dan *Proyek Selesai* diatur di **Pengaturan Website** tab *SEO & Statistik*; angka *Total Aplikasi* dan *Total Kategori* dihitung otomatis dari katalog.
-- **SEO**: *SEO Title* dan *Meta Description* di **Pengaturan Website** tab *SEO & Statistik* dipakai sebagai judul/deskripsi situs. Untuk hasil maksimal di Google, lengkapi deskripsi tiap aplikasi dan rutin terbitkan artikel.
+- **Statistik beranda (jujur sejak v1.11)**: keempat angka — *Total Aplikasi*, *Total Kategori*, *Proyek Selesai* (aplikasi berstatus "Tersedia"), dan *Total Dilihat* (akumulasi view_count) — dihitung OTOMATIS dari katalog nyata; chip di hero juga ikut. Tidak ada angka manual: web selalu menunjukkan data yang benar-benar ada sehingga pelanggan bisa percaya.
+- **SEO**: *SEO Title* dan *Meta Description* di **Pengaturan Website** tab *SEO* dipakai sebagai judul/deskripsi situs. Untuk hasil maksimal di Google, lengkapi deskripsi tiap aplikasi dan rutin terbitkan artikel.
 
 **Update sampai ke publik — dua jalur**
 
@@ -227,7 +227,7 @@ pemetaan standar → perangkat → kewajiban rutin Anda:
 | **LIC-001** (Licensing) | `LICENSE` (hak cipta proprietary) + tabel atribusi pihak ketiga di README | Tetap sertakan file LICENSE & atribusi bila menyerahkan kode ke klien |
 | **DOC-001** (Documentation) | README, `docs/PANDUAN-LENGKAP.md`, `docs/ALUR-UPDATE.md`, `docs/DR-BCP.md`, komentar berbahasa Indonesia di kode/SQL | Perbarui dokumen terkait setiap menambah fitur — dokumen usang = standar dilanggar |
 | **MNT-001** (Maintenance) | Tabel "Jadwal Perawatan" di README; CDN `@supabase/supabase-js` dikunci `@2.120.0` | Jalankan jadwal: mingguan backup, bulanan retensi + cek pembaruan, kuartalan uji restore + CI |
-| **BCP-001** (Backup & DR) | `tools/backup-supabase.sh`, `docs/DR-BCP.md` (RPO 7 hari / RTO 1 hari + prosedur restore A–D), `sql/retensi-data.sql` | Backup mingguan sebelum update; isi log uji restore di DR-BCP setiap kuartal |
+| **BCP-001** (Backup & DR) | `tools/backup-supabase.sh`, Admin > Pengaturan > **Data & Cadangan** (ekspor JSON satu klik, v1.9), `docs/DR-BCP.md` (RPO 7 hari / RTO 1 hari + prosedur restore A–D), `sql/retensi-data.sql` | Backup mingguan sebelum update; isi log uji restore di DR-BCP setiap kuartal |
 | **PDP-001** (Perlindungan Data Pribadi) | `kebijakan-privasi.html` (UU PDP 27/2022), kotak persetujuan wajib di formulir kontak, tautan privasi di footer, retensi 24 bulan | Jangan tambah pengumpulan data baru tanpa memperbarui Kebijakan Privasi; tanggapi permintaan hapus data ≤ 14 hari kerja |
 
 **Kewajiban yang tetap manual (tidak bisa diotomasi):** menjalankan backup
@@ -334,6 +334,34 @@ terbukti (email masuk + baris muncul di Admin > Prospek), jalankan
 `sql/opsional-kunci-inquiry.sql` untuk menutup jalur anon selamanya —
 pintu masuk inquiry menjadi Edge Function tunggal.
 
+### 13.1 Realtime dashboard (v1.9)
+
+Dashboard admin menampilkan 4 grafik statistik yang mengikuti data
+SECARA REALTIME:
+
+```
+Admin Dashboard
+  ├─ Mode Supabase : DB.subscribeRealtime → postgres_changes
+  │   (INSERT/UPDATE/DELETE pada 6 tabel) → grafik & kartu langsung
+  │   berganti tanpa memuat ulang halaman; penanda hijau
+  │   "Realtime aktif" pada kepala panel Grafik Statistik.
+  ├─ Jaring pengaman: polling 60 detik otomatis bila langganan
+  │   gagal/terputus, tombol "Muat Ulang" manual, teks
+  │   "Diperbarui HH:MM:SS".
+  └─ Mode Demo     : polling (tidak ada server) — penanda oranye
+      "Auto-refresh 60 dtk".
+```
+
+**WAJIB**: jalankan `sql/realtime-dashboard.sql` di Supabase SQL
+Editor (aman diulang). Publication `supabase_realtime` kosong secara
+bawaan — tanpa berkas ini, berlangganan dari klien tidak menerima
+event apa pun dan dashboard hanya memakai polling. Event menghormati
+RLS: baris `inquiries` hanya terkirim ke klien admin yang login.
+Ekspor data juga lebih lengkap di v1.9: Admin > Pengaturan Website >
+tab **Data & Cadangan** → "Ekspor Semua Data (JSON)" (cadangan DR
+satu klik, melengkapi `tools/backup-supabase.sh`), plus tombol
+"Ekspor CSV" pada Admin > Aplikasi dan Admin > Prospek.
+
 ---
 
 ## 14. Arsitektur Domain: Utama & Subdomain Aplikasi (v1.6)
@@ -380,6 +408,251 @@ kasir.aplikasikund.com    → Aplikasi Kasir    (project Pages terpisah)
 
 ---
 
+## 15. Standarisasi Digital (v1.7)
+
+Update ini menaikkan kualitas situs ke standar aplikasi digital modern.
+Semua perubahan dicatat di `CHANGELOG.md` (entri 1.7.0); ringkasan yang
+perlu Anda ketahui untuk pengelolaan sehari-hari:
+
+### Yang diperbaiki
+
+1. **Judul halaman unik per halaman (SEO).** Sebelumnya "SEO Title" di
+   Pengaturan Website menimpa judul SEMUA halaman sehingga Google melihat
+   judul identik di mana-mana. Kini SEO Title hanya berlaku untuk beranda;
+   halaman lain memakai judul miliknya (cth. "Katalog Aplikasi —
+   Aplikasiku.nd"). Tidak ada pengaturan baru — perilaku lama yang salah
+   saja yang diperbaiki.
+2. **Ikon PWA maskable kini ada.** Android yang meng-install situs ini
+   sebagai aplikasi sebelumnya gagal menampilkan ikon (404). Kini
+   `assets/img/icons/maskable-512.png` tersedia, ditambah
+   `apple-touch-icon.png` (iOS) dan `favicon.ico` (peramban lama).
+
+### Yang ditambahkan
+
+1. **Halaman Syarat & Ketentuan** (`syarat-ketentuan.html`) — melengkapi
+   Kebijakan Privasi sebagai kelengkapan legalitas produk digital:
+   aturan penggunaan demo, pemesanan, garansi, HKI, hingga hukum yang
+   berlaku. Tautannya sudah ada di footer semua halaman dan sitemap.
+   Edit isinya langsung bila ada kebijakan bisnis yang ingin diubah.
+2. **Header keamanan otomatis** — file `_headers` (Cloudflare Pages) dan
+   `vercel.json` (Vercel) kini mengirim X-Frame-Options, nosniff,
+   Referrer-Policy, Permissions-Policy, dan HSTS pada semua halaman.
+   Cek dengan: `curl -sI https://aplikasikund.com | grep -i x-frame`.
+3. **Aksesibilitas** — skip-link "Langsung ke konten utama" (tekan Tab di
+   halaman mana pun), toast yang terbaca pembaca layar, dialog konfirmasi
+   bisa ditutup dengan **Esc**, dan animasi dimatikan otomatis bagi
+   pengguna yang mengaktifkan "reduce motion" di perangkatnya.
+4. **Tombol kembali ke atas** + **peringatan koneksi** — muncul otomatis;
+   tidak ada yang perlu diatur.
+5. **Uji otomatis (QA)** — `tests/standar.spec.js` berisi 6 uji browser
+   (beranda, judul unik, PWA, katalog, detail, aksesibilitas) yang dijalankan
+   GitHub Actions di `.github/workflows/ci.yml` setiap push. Jalankan
+   lokal: `npm install && npx playwright install chromium && npx playwright test`.
+6. **Muat lebih cepat** — semua skrip kini `defer`: teks halaman langsung
+   tampil tanpa menunggu CDN Supabase selesai (PERF).
+
+### Yang perlu dilakukan setelah update
+
+- Upload seluruh isi zip ke repo (semua HTML naik ke `?v=1.7`,
+  `sw.js` naik ke cache `aplikasiku-nd-v1.7`).
+- Tidak ada perubahan database/SQL untuk rilis ini.
+- Setelah deploy, cek cepat: buka halaman katalog → judul tab browser
+  harus "Katalog Aplikasi — Aplikasiku.nd" (bukan judul beranda).
+
+---
+
+## 16. Ekspor Prospek, Mode Offline & Data Demo (v1.8)
+
+Update ini menambahkan alat kerja bisnis di panel admin, ketangguhan
+offline untuk pengunjung, dan melengkapi data contoh Mode Demo.
+Semua perubahan dicatat di `CHANGELOG.md` (entri 1.8.0).
+
+### Yang ditambahkan
+
+1. **Ekspor CSV di Admin > Prospek.** Tombol "Ekspor CSV" di bilah
+   alat mengunduh **seluruh baris yang cocok dengan filter aktif**
+   (kotak pencarian + dropdown status) sebagai berkas
+   `prospek-aplikasikund-<tanggal>.csv`. Kolom: Tanggal, Nama Pemohon,
+   Lembaga, WhatsApp, Email, Aplikasi/Jenis, Anggaran, Target Selesai,
+   Status, Deskripsi Kebutuhan. Berkas langsung terbuka rapi di
+   Excel Indonesia (pemisah titik-koma, BOM UTF-8, CRLF). Gunanya:
+   laporan mingguan/manajemen, arsip CRM, atau impor ke spreadsheet.
+2. **Halaman offline** (`offline.html`). Bila pengunjung kehilangan
+   koneksi dan membuka halaman yang belum pernah tersimpan, service
+   worker kini menampilkan halaman offline bergaya merek — bukan
+   404 — dengan tombol Coba Lagi, Buka Halaman Tersimpan, dan
+   **muat ulang otomatis saat koneksi pulih**. Halaman yang pernah
+   dibuka tetap tersaji dari cache seperti sebelumnya.
+3. **Data contoh prospek** (Mode Demo) — 4 permintaan konsultasi
+   (sekolah, yayasan, CV, koperasi) + 3 riwayat follow-up, sehingga
+   dashboard, modul Prospek, dan Ekspor CSV bisa dicoba tanpa database.
+
+### Yang perlu dilakukan setelah update
+
+- Upload seluruh isi zip ke repo (semua HTML naik ke `?v=1.8`,
+  `sw.js` naik ke cache `aplikasiku-nd-v1.8` + precache offline.html).
+- Tidak ada perubahan database/SQL untuk rilis ini.
+- Uji cepat setelah deploy: Admin > Prospek > klik **Ekspor CSV** —
+  berkas harus terunduh dan terbuka di Excel; lalu matikan internet
+  (mode pesawat) dan buka halaman yang belum pernah dikunjungi —
+  halaman offline harus tampil, internet nyala kembali = halaman
+  termuat ulang otomatis.
+
+---
+
+## 17. Notifikasi Dashboard & Ringkasan Bulanan Otomatis (v1.10)
+
+Dua fitur manajemen yang berjalan tanpa Anda mengatur apa pun setelah
+dipasang sekali:
+
+### 17.1 Pusat Notifikasi (lonceng)
+
+- **Lonceng** di bilah atas panel admin menampilkan badge jumlah
+  notifikasi belum dibaca. Notifikasi muncul otomatis untuk:
+  | Tipe | Pemicu |
+  |---|---|
+  | `inquiry` | Formulir kontak dikirim (prospek baru) |
+  | `deal` | Status prospek diubah menjadi **Deal** |
+  | `ringkasan` | Ringkasan bulanan baru selesai dibuat |
+  | `sistem` | Info umum |
+- Klik item = tandai dibaca **dan** langsung menuju seksi terkait
+  (prospek / ringkasan). "Tandai semua dibaca" dan "Hapus yang sudah
+  dibaca" tersedia di kepala/kaki dropdown; "Lihat Semua" pada panel
+  Dashboard membuka dropdown yang sama.
+- **Realtime**: pada Mode Supabase, notifikasi baru (termasuk yang
+  dibuat trigger saat dashboard tertutup) diterima tanpa memuat ulang
+  halaman — badge naik + toast muncul. Pada Mode Demo, perubahan dari
+  tab lain ikut terdeteksi (event `storage`).
+- Pada Mode Supabase, notifikasi inquiry/deal dibuat **trigger
+  database** (lihat 17.3) — bukan browser — sehingga tetap tercatat
+  walau dashboard tidak pernah dibuka.
+
+### 17.2 Ringkasan Bulanan Otomatis
+
+- Menu baru **"Ringkasan Bulanan"** (ikon kalender). Setiap panel
+  admin dibuka, generator menghitung semua bulan *tertutup* yang
+  belum tersimpan (maks 12 bulan ke belakang) dari data nyata, lalu
+  menyimpan snapshot per periode pada tabel `monthly_summaries`.
+- Metrik per bulan: **Prospek Masuk** (inquiry dibuat pada bulan itu),
+  **Deal** (inquiry bulan itu yang kini berstatus Deal), **Konversi**
+  (Deal/Prospek %), **Follow-up** dicatat, **Aplikasi Baru**,
+  **Aplikasi Diperbarui**, dan **Kebutuhan Teratas** (jenis inquiry
+  terbanyak). Komposisi status disimpan pada kolom `detail` (jsonb).
+- Kartu **Bulan Berjalan** menampilkan angka LANGSUNG + delta naik/
+  turun dibanding bulan lalu. Panel **Ringkasan Bulan Lalu** memuat
+  narasi siap salin ("Salin Teks Ringkasan") untuk WhatsApp/email.
+- **Ekspor CSV**: per baris maupun "Ekspor CSV Semua" — format Excel
+  Indonesia (BOM UTF-8, pemisah titik-koma, CRLF). Snapshot tidak
+  berubah walau data sumber kelak diedit/dibersihkan (retensi) —
+  cocok sebagai arsip kinerja bulanan.
+
+### 17.3 Aktivasi (sekali saja)
+
+1. Supabase Dashboard → SQL Editor → jalankan **`sql/notifikasi-
+   ringkasan.sql`** (aman diulang): membuat 2 tabel, RLS hanya admin,
+   trigger notifikasi, dan menambah keduanya ke publication realtime.
+2. Muat ulang admin (Ctrl+Shift+R). Lonceng aktif; buka seksi
+   Ringkasan Bulanan — riwayat terisi otomatis.
+3. Mode Demo: tanpa langkah apa pun — generator dan notifikasi
+   berjalan di localStorage.
+
+> Tanpa SQL, login & seluruh fitur lama tetap berjalan; seksi
+> Ringkasan menampilkan petunjuk menjalankan SQL (bukan error).
+
+---
+
+## 18. Tata Kelola & Pertumbuhan (v1.12)
+
+Rilis v1.12 menambahkan 10 peningkatan. SQL-nya satu berkas:
+`sql/peningkatan-v1.12.sql` (idempoten, laporan OK/GAGAL per langkah).
+Jalankan di SQL Editor setelah v1.10/v1.11.1, lalu Ctrl+Shift+R.
+
+### 18.1 Peran admin: Superadmin vs Editor (Tim Admin)
+- **Superadmin** — kuasa penuh: hapus data, pengaturan website, kelola
+  tim admin. **Editor** — tambah/ubah kategori, aplikasi, prospek,
+  konten, artikel; tidak bisa hapus data maupun ubah pengaturan.
+  Penjagaan sebenarnya di database (RLS + RPC), bukan hanya tampilan.
+- Lencana peran tampil di bilah pengguna admin. Kelola di
+  **Pengaturan Website > tab Tim Admin** (khusus superadmin):
+  ubah peran lewat dropdown, hapus, atau "Tambah Admin" lewat email.
+- **Cara menambah admin baru:** orang itu WAJIB dulu mendaftar akun di
+  halaman login (boleh langsung tidak dipakai), baru ditambahkan lewat
+  tab Tim Admin. Admin pertama otomatis superadmin; sistem menolak
+  menurunkan/menghapus superadmin terakhir.
+
+### 18.2 Log Aktivitas (audit trail)
+Seksi baru "Log Aktivitas" mencatat otomatis setiap insert/update/delete
+pada 9 tabel penting: siapa (email atau `(publik)`), kapan, baris apa,
+dan kolom apa yang berubah (nilai dulu → sesudah). Ada pencarian, filter
+aksi/tabel, ekspor CSV, dan tombol "Bersihkan" (log >90 hari, khusus
+superadmin — retensi diatur `apknd_purge_audit`).
+
+### 18.3 Anti-spam level database
+Selain Turnstile di browser, database kini menolak (HTTP 400):
+- permintaan konten sama (nama + WA) dalam **10 menit** terakhir,
+- lebih dari **5 permintaan/jam** dari nomor WA yang sama,
+- rem mendesak: **30 permintaan/jam** global (indikasi bot flood).
+Pesan penolakan berbahasa Indonesia; formulir menampilkannya apa adanya.
+
+### 18.4 Kanban prospek & follow-up jatuh tempo
+Seksi Manajemen Prospek punya dua tampilan: **Tabel** dan **Kanban**
+(5 kolom status; seret kartu antar kolom untuk pindah status — tombol
+panah sebagai alternatif). Formulir follow-up punya kolom **Jatuh
+Tempo**; kartu/tabel menandai telat/H-3, dan saat panel dibuka dibuat
+satu notifikasi ringkas per hari bila ada follow-up jatuh tempo.
+
+### 18.5 Moderasi testimoni
+Halaman Kontak punya form "Bagikan Pengalaman Anda". Kiriman publik
+dipaksa `approved=false` oleh kebijakan RLS (tidak bisa dilewati) dan
+hanya tampil di website setelah admin menyetujui (ikon centang di
+tabel testimoni). Kiriman admin langsung "Disetujui".
+
+### 18.6 sitemap.xml & feed.xml dari data nyata
+Seksi Artikel > "Unduh sitemap.xml" / "Unduh feed.xml" merakit XML dari
+kategori/aplikasi/artikel TERKINI. Isi **Domain Produksi** di tab SEO
+dahulu. Unggah berkas ke root situs menggantikan berkas lama setiap
+kali katalog/artikel berubah besar. Tag RSS autodiscovery sudah ada di
+beranda & blog.
+
+### 18.7 Analitik pengunjung & pemantau error (opsional)
+- **Umami/Plausible**: isi `ANALYTICS_SRC` + `ANALYTICS_WEBSITE_ID` di
+  `js/config.js` (contoh di komentar config). Skrip hanya dimuat bila
+  terisi — tanpa konfigurasi nol permintaan jaringan.
+- **Sentry**: buat projek di sentry.io (platform JavaScript), salin DSN
+  ke `SENTRY_DSN`. Setiap error JS situs & dashboard terkirim ke Sentry
+  sebagai rilis `aplikasikund@<versi>` sehingga Anda tahu lebih dulu
+  saat ada yang rusak.
+- **Uji end-to-end dari panel (v1.12.1)**: Admin → Pengaturan Website →
+  tab **Cadangan & Pemantauan** — badge jujur Aktif/Nonaktif per layanan,
+  dan tombol **"Kirim error uji"** mengirim event info ke Sentry
+  (cek sentry.io → Issues ±30 detik; tidak mengganggu pengunjung).
+- **Uptime (opsional)**: monitor HTTP gratis di uptimerobot.com
+  (interval 5 menit) agar tahu lebih dulu saat situs turun.
+
+### 18.8 Backup database otomatis mingguan (v1.12.1)
+- Aktifkan `.github/workflows/backup.yml` dengan SATU secret repo
+  GitHub: **`SUPABASE_DB_URL`** — ambil URI dari Supabase Dashboard →
+  **Connect → Session pooler** (WAJIB pooler: koneksi langsung
+  `db.<ref>.supabase.co` kini IPv6 dan runner GitHub Actions tidak
+  mendukung IPv6), ganti `[YOUR-PASSWORD]` dengan password asli.
+  Jangan pakai Transaction pooler (port 6543) untuk pg_dump.
+- Setiap **Minggu 08.00 WIB**: `pg_dump` penuh (`.sql.gz`) + dump skema
+  terpisah (`.sql`) tersimpan sebagai **artifact 90 hari**, dengan uji
+  koneksi + pemeriksaan kewarasan (jumlah tabel & blok data) dan
+  ringkasan isi pada halaman run. Bisa dijalankan manual via
+  "Run workflow" — jalankan sekali setelah mengisi secret untuk
+  memastikan aktif.
+- Status & panduan selalu tersedia di panel: Admin → Pengaturan →
+  tab **Cadangan & Pemantauan**.
+- Tetap pertahankan rutinitas cadangan JSON mingguan dari panel
+  (tab Data & Cadangan) sebagai cadangan kedua.
+- **Uji pulihkan** (docs/DR-BCP.md §3.4, kuartalan): unduh artifact,
+  pulihkan ke PROJECT UJI dulu:
+  `gunzip -c cadangan-*.sql.gz > cadangan.sql` lalu
+  `psql "$SUPABASE_DB_URL" -f cadangan.sql` — bukan langsung produksi.
+
+---
+
 ## Troubleshooting Cepat
 
 | Gejala | Penyebab & Solusi |
@@ -410,4 +683,14 @@ kasir.aplikasikund.com    → Aplikasi Kasir    (project Pages terpisah)
 | Data yang diinput admin di laptop tidak muncul di HP/perangkat lain | Koneksi lewat panel admin (tab Koneksi Supabase) tersimpan **hanya di browser itu** (localStorage per perangkat) — perangkat lain masih berjalan Mode Demo dengan data contoh sendiri. Solusi permanen: isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY` di **`js/config.js`**, upload ulang file itu, semua perangkat otomatis terhubung ke database yang sama (Ctrl+Shift+R bila perlu). Catatan: aplikasi yang ditambahkan **sebelum** Supabase terhubung hanya ada di localStorage laptop — input ulang setelah koneksi aktif |
 | File sudah di-push ke GitHub tapi tampilan belum berubah di browser | GitHub Pages membangun ulang ±1–2 menit dan cache browser menyimpan aset ±10 menit — tunggu lalu Ctrl+Shift+R. Agar instan untuk semua pengunjung, naikkan versi aset di file HTML terkait (`?v=1.5` → `?v=1.6`) |
 | Email notifikasi inquiry tidak masuk | Cek berurutan: (1) trigger terpasang — jalankan verifikasi (a) di `sql/webhook-inquiry.sql`; (2) riwayat panggilan — verifikasi (c) `net._http_response`, `status_code` selain 200 menunjukkan masalah fungsi; (3) log fungsi di Dashboard → Edge Functions; (4) email uji Resend masuk ke folder Spam; (5) domain pengirim belum diverifikasi — tanpa FROM_EMAIL, email hanya sampai ke pemilik akun Resend |
+| Lonceng notifikasi tidak muncul notifikasi apa pun (Mode Supabase) | Tabel `notifications` belum ada / trigger belum terpasang — jalankan **`sql/notifikasi-ringkasan.sql`** di SQL Editor (aman diulang), lalu Ctrl+Shift+R. Dropdown lonceng sendiri menampilkan petunjuk bila tabel belum ada |
+| Badge lonceng tidak naik saat inquiry baru masuk (Mode Supabase) | Realtime belum menyala — jalankan **`sql/notifikasi-ringkasan.sql`** (menggabungkan `notifications` ke publication) DAN `sql/realtime-dashboard.sql`; pastikan login admin aktif (event menghormati RLS) |
+| Seksi Ringkasan Bulanan menampilkan petunjuk "jalankan sql/notifikasi-ringkasan.sql" | Tabel `monthly_summaries`/`notifications` belum ada di database — jalankan berkas SQL tersebut, muat ulang; riwayat terisi otomatis pada kunjungan berikutnya |
+| Panel admin menampilkan "Gagal memuat ringkasan — permission denied for table monthly_summaries" (atau ...for table notifications) | **Bukan bug aplikasi** — tabel ada, tetapi peran `anon`/`authenticated` belum mendapat hak akses (GRANT); lazim di Supabase bila SQL dieksekusi lewat sesi peran `supabase_admin`. Jalankan **`sql/perbaikan-ringkasan.sql`** di SQL Editor (aman diulang, setiap langkah dilaporkan OK/GAGAL), lalu Ctrl+Shift+R. Skrip memulihkan pemilik tabel ke `postgres`, memasang GRANT, memastikan RLS/policy/trigger/realtime |
+| Tab Tim Admin kosong / seksi Log Aktivitas bilang jalankan SQL v1.12 | Tabel `admins.role`, `audit_log`, RPC tim belum ada — jalankan **`sql/peningkatan-v1.12.sql`** di Supabase SQL Editor (aman diulang), lalu Ctrl+Shift+R |
+| "Tambah Admin" menolak: "Belum ada akun dengan email itu" | Pengguna harus mendaftar akun dahulu di halaman login (Supabase Auth), setelah itu tambahkan lewat tab Tim Admin; RPC tidak boleh membuat akun atas nama orang lain demi keamanan |
+| Pengiriman formulir kontak ditolak: "Permintaan serupa sudah terkirim…" / "Batas 5 permintaan per jam…" | **Fitur anti-spam database v1.12 berjalan sebagaimana mestinya** (bukan error) — tunggu jeda yang diminta atau hubungi via WhatsApp; bot flood dihentikan rem global 30/jam |
+| Testimoni klien yang dikirim dari halaman Kontak tidak tampil di beranda | Kiriman publik **menunggu moderasi** — setujui di Admin > Manajemen Konten (ikon centang pada baris berbadge "Menunggu"); baru muncul di beranda |
+| Tombol "Unduh sitemap.xml" bilang "Domain belum diisi" | Isi **Domain Produksi** di Admin > Pengaturan Website > tab SEO, simpan, lalu klik unduh lagi |
+| Ringkasan bulanan tidak terbuat otomatis | Generator hanya membuat bulan **tertutup** (hingga bulan lalu) dan maksimal 12 bulan ke belakang — bulan berjalan sengaja tidak dibekukan karena datanya masih berubah. Klik "Buat Ringkasan Sekarang" untuk memeriksa manual |
 | Kotak verifikasi Turnstile tidak muncul di formulir kontak | `TURNSTILE_SITE_KEY` di `js/config.js` masih kosong (widget memang sengaja tidak dirender) — isi sitekey, upload ulang, Ctrl+Shift+R. Bila sudah terisi tapi kotak tak kunjung selesai: domain situs belum terdaftar di konfigurasi Turnstile Cloudflare |

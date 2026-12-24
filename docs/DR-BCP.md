@@ -16,12 +16,37 @@ terjadi kecelakaan (hapus tidak sengaja, akun bermasalah, migrasi salah).
 
 ## 2. Target pemulihan
 
-- **RPO** (batas data yang boleh hilang): maksimal **7 hari** — backup mingguan.
-- **RTO** (batas waktu pulih): **1 hari kerja** — restore CSV via Supabase Table Editor/SQL.
+- **RPO** (batas data yang boleh hilang): maksimal **7 hari** — backup
+  mingguan otomatis (GitHub Actions, v1.12.1). Bila kebetulan belum aktif,
+  cadangan JSON mingguan manual menutup celah yang sama.
+- **RTO** (batas waktu pulih): **1 hari kerja** — restore dari artifact
+  pg_dump (SQL) atau CSV/JSON via Supabase Table Editor/SQL.
 
 ## 3. Prosedur backup
 
-### 3.1 Mingguan (disarankan: Jumat sore) + sebelum setiap update kode
+### 3.1 Mingguan OTOMATIS — GitHub Actions (v1.12.1, cara utama)
+
+Workflow `.github/workflows/backup.yml` menjalankan `pg_dump` seluruh
+database setiap **Minggu 01:00 UTC (08.00 WIB)** dan menyimpan hasilnya
+sebagai artifact repo dengan **retensi 90 hari**: dump lengkap (`.sql.gz`)
++ dump skema terpisah (`.sql`), lengkap dengan pemeriksaan kewarasan
+(jumlah tabel & blok data) pada halaman run.
+
+**Aktivasi sekali saja (±5 menit):**
+
+1. Supabase Dashboard → **Connect** → **Session pooler** → salin URI,
+   ganti `[YOUR-PASSWORD]` dengan password asli.
+   *Wajib pooler — koneksi langsung `db.<ref>.supabase.co` kini IPv6
+   dan runner GitHub Actions tidak mendukung IPv6.*
+2. Repo GitHub → Settings → Secrets and variables → Actions →
+   **New repository secret** → Name: `SUPABASE_DB_URL` → isi URI tadi.
+3. Uji sekali: tab **Actions** → Backup Database → **Run workflow** →
+   artifact `cadangan-database-…` muncul = aktif.
+
+Panduan yang sama juga tampil di dalam panel:
+**Admin → Pengaturan Website → tab Cadangan & Pemantauan**.
+
+### 3.2 Mingguan manual (cadangan kedua) + sebelum setiap update kode
 
 Jalankan dari komputer apa pun yang punya `curl` (Windows: Git Bash):
 
@@ -36,7 +61,7 @@ Hasil: `backups/<tanggal>/app_demos.csv`, `inquiries.csv`, `posts.csv`.
 Simpan hasilnya **di luar komputer yang dipakai bekerja** (Google Drive,
 flashdisk, dsb.). Prinsip 3-2-1: 3 salinan, 2 media, 1 di tempat lain.
 
-### 3.2 Bulanan — Storage + retensi
+### 3.3 Bulanan — Storage + retensi
 
 1. Supabase Dashboard → **Storage** → unduh folder bucket (atau minimal
    folder yang berubah bulan itu).
@@ -44,15 +69,17 @@ flashdisk, dsb.). Prinsip 3-2-1: 3 salinan, 2 media, 1 di tempat lain.
    untuk membersihkan data kontak yang lewat 24 bulan — kewajiban
    Kebijakan Privasi.
 
-### 3.3 Kuartalan — uji restore
+### 3.4 Kuartalan — uji restore (drill)
 
-Pilih 1 tabel CSV, pulihkan ke tempat uji, hitung barisnya sama dengan
-CSV. Uji dianggap lulus bila jumlah baris cocok dan beberapa baris acak
-terbaca benar. Catat tanggal uji di bawah.
+Unduh artifact backup mingguan terbaru (tab Actions repo), pulihkan ke
+**project Supabase uji**, lalu hitung jumlah tabel & barisnya cocok dengan
+ringkasan pada halaman run. Bila workflow belum aktif, uji 1 tabel CSV
+seperti dulu. Uji dianggap lulus bila jumlah tabel/baris cocok dan beberapa
+baris acak terbaca benar. Catat tanggal uji di bawah.
 
 **Log uji restore:** (isi setiap kali selesai)
 
-| Tanggal | Tabel diuji | Hasil | Oleh |
+| Tanggal | Sumber (artifact/CSV) | Hasil | Oleh |
 |---|---|---|---|
 | — | — | — | — |
 
@@ -76,8 +103,12 @@ terbaca benar. Catat tanggal uji di bawah.
 **Skenario C — proyek Supabase hilang total:**
 
 1. Buat proyek baru → catat URL & kredensial baru.
-2. Jalankan `sql/supabase-schema.sql` → `sql/perbaikan-policy.sql`.
-3. Restore CSV semua tabel (Skenario A) + unggah ulang berkas Storage.
+2. **Dari artifact pg_dump** (paling lengkap): unduh artifact terbaru →
+   `gunzip -c cadangan-aplikasikund-*.sql.gz > cadangan.sql` →
+   `psql "$SUPABASE_DB_URL" -f cadangan.sql` (struktur + data sekali jalan).
+3. Alternatif tanpa psql: jalankan `sql/supabase-schema.sql` →
+   `sql/perbaikan-policy.sql`, lalu restore CSV/JSON semua tabel (Skenario A)
+   + unggah ulang berkas Storage.
 4. Perbarui `js/config.js` (SUPABASE_URL + SUPABASE_ANON_KEY baru) →
    upload ke GitHub.
 
@@ -86,7 +117,9 @@ ke repo GitHub (lihat `docs/ALUR-UPDATE.md` Bagian "Sebelum update besar").
 
 ## 5. Peran & kontak
 
-- **Pelaksana backup mingguan**: pemilik situs (± 5 menit per pekan).
+- **Pelaksana backup mingguan otomatis**: GitHub Actions (setelah secret
+  `SUPABASE_DB_URL` terisi) — pantau sekali seminggu di tab Actions.
+- **Pelaksana backup manual alternatif**: pemilik situs (± 5 menit per pekan).
 - **Pelaksana pemulihan**: pemilik situs; eskalasi ke developer Aplikasiku.nd
   bila skema database perlu diperbaiki.
 - Data kontak darurat: email/WA pada halaman Kontak situs.

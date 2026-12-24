@@ -126,7 +126,7 @@
   }
   function imgTag(src, alt, cls) {
     var safe = src && /^(https?:|data:|assets\/)/.test(src) ? src : thumbFallback({ thumbnail_url: null });
-    return '<img src="' + esc(safe) + '" alt="' + esc(alt) + '" class="' + (cls || "") + '" loading="lazy" ' +
+    return '<img src="' + esc(safe) + '" alt="' + esc(alt) + '" class="' + (cls || "") + '" loading="lazy" decoding="async" ' +
       'onerror="this.onerror=null;this.src=\'assets/img/thumbs/website-custom.svg\'">';
   }
 
@@ -182,7 +182,14 @@
   /* =================== Toast =================== */
   function toast(type, title, msg, ms) {
     var wrap = document.querySelector(".toast-wrap");
-    if (!wrap) { wrap = document.createElement("div"); wrap.className = "toast-wrap"; document.body.appendChild(wrap); }
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.className = "toast-wrap";
+      /* Aksesibilitas: pembaca layar membacakan toast secara otomatis (A11Y-001) */
+      wrap.setAttribute("aria-live", "polite");
+      wrap.setAttribute("role", "status");
+      document.body.appendChild(wrap);
+    }
     var icons = { success: "fa-circle-check", error: "fa-circle-xmark", info: "fa-circle-info", warning: "fa-triangle-exclamation" };
     var el = document.createElement("div");
     el.className = "toast toast--" + type;
@@ -196,8 +203,8 @@
     return new Promise(function (resolve) {
       var ov = document.createElement("div");
       ov.className = "modal-overlay is-open";
-      ov.innerHTML = '<div class="modal modal--sm" role="dialog" aria-modal="true">' +
-        '<div class="modal__head"><h3>' + esc(opts.title || "Konfirmasi") + '</h3>' +
+      ov.innerHTML = '<div class="modal modal--sm" role="dialog" aria-modal="true" aria-labelledby="apnd-modal-title">' +
+        '<div class="modal__head"><h3 id="apnd-modal-title">' + esc(opts.title || "Konfirmasi") + '</h3>' +
         '<button class="modal__close" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button></div>' +
         '<div class="modal__body"><p>' + esc(opts.message || "Lanjutkan?") + "</p></div>" +
         '<div class="modal__foot">' +
@@ -205,7 +212,26 @@
           '<button class="btn ' + (opts.danger ? "btn--danger" : "btn--primary") + '" data-act="yes">' + esc(opts.yesLabel || "Ya, lanjutkan") + "</button>" +
         "</div></div>";
       document.body.appendChild(ov);
-      function close(v) { ov.remove(); resolve(v); }
+      function close(v) {
+        document.removeEventListener("keydown", onKey);
+        ov.remove(); resolve(v);
+      }
+      /* Aksesibilitas: tombol utama mendapat fokus saat modal terbuka dan
+         tombol Esc menutup modal (sama seperti klik Batal). (A11Y-002) */
+      var yesBtn = ov.querySelector('[data-act="yes"]');
+      if (yesBtn) yesBtn.focus();
+      function onKey(e) {
+        if (e.key === "Escape") { e.preventDefault(); close(false); }
+        else if (e.key === "Tab" && ov) {
+          /* jebakan fokus sederhana di dalam dialog */
+          var f = ov.querySelectorAll("button");
+          if (!f.length) return;
+          var first = f[0], last = f[f.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      }
+      document.addEventListener("keydown", onKey);
       ov.addEventListener("click", function (e) {
         if (e.target === ov) close(false);
         var b = e.target.closest("[data-act],.modal__close");
@@ -299,7 +325,10 @@
     applyTheme(s);
     applyIdentity(s);
     if (MODE === "demo" && !document.body.classList.contains("hide-demo-pill")) showDemoPill();
-    if (document.body.dataset.page && s.seo_title) document.title = s.seo_title;
+    /* SEO: hanya beranda yang memakai judul SEO global. Halaman lain
+       (katalog, layanan, kontak, dll.) memakai judul spesifik miliknya
+       masing-masing — judul identik di semua halaman merusak SEO. (SEO-001) */
+    if (document.body.dataset.page === "home" && s.seo_title) document.title = s.seo_title;
   }
   function showDemoPill() {
     var pill = document.createElement("a");
@@ -345,11 +374,30 @@
   }
   function initReveal() {
     var els = document.querySelectorAll(".reveal");
-    if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("in"); }); return; }
+    if (!els.length) return;
+    var reduce = false;
+    try { reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { /* abaikan */ }
+    if (!("IntersectionObserver" in window) || reduce) {
+      els.forEach(function (e) { e.classList.add("in"); });
+      return;
+    }
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
     }, { threshold: 0.12 });
     els.forEach(function (e) { io.observe(e); });
+    /* Jaring pengaman (UX-001): bila observer tidak pernah bekerja sama
+       sekali pun (elemen paling atas pun tak pernah muncul — mis. bug
+       peramban, ekstensi pemblokir), tampilkan SEMUA konten setelah 3
+       detik agar tidak ada bagian halaman yang hilang. Bila observer
+       normal, pemeriksaan ini NET — animasi scroll tetap berjalan. */
+    setTimeout(function () {
+      if (!document.querySelector(".reveal.in")) els.forEach(function (e) { e.classList.add("in"); });
+    }, 3000);
+    /* Cetak / penyimpanan PDF: seluruh halaman harus tampil penuh,
+       bukan hanya bagian yang pernah ter-gulir. (PERF-002) */
+    window.addEventListener("beforeprint", function () {
+      els.forEach(function (e) { e.classList.add("in"); });
+    });
   }
   function initCountUp() {
     var els = document.querySelectorAll("[data-count]");
@@ -436,6 +484,40 @@
     triggerDownload: triggerDownload,
     injectStorageFallback: injectStorageFallback
   };
+
+  /* =================== Analitik & pemantau error (v1.12) ===================
+     Skrip hanya dimuat bila kunci di js/config.js diisi (ANALYTICS_SRC /
+     SENTRY_DSN). Tanpa konfigurasi, tidak ada permintaan jaringan apa pun
+     — halaman tetap secepat dan sebersih semula. */
+  function initExternalMonitors() {
+    var CFG = window.APLIKASIKU_CONFIG || {};
+    try {
+      if (CFG.ANALYTICS_SRC && !document.getElementById("apknd-analytics")) {
+        var a = document.createElement("script");
+        a.id = "apknd-analytics";
+        a.async = true; a.defer = true;
+        a.src = CFG.ANALYTICS_SRC;
+        if (CFG.ANALYTICS_WEBSITE_ID) a.setAttribute("data-website-id", CFG.ANALYTICS_WEBSITE_ID);
+        document.head.appendChild(a);
+      }
+      if (CFG.SENTRY_DSN && !window.Sentry && !document.getElementById("apknd-sentry")) {
+        var s = document.createElement("script");
+        s.id = "apknd-sentry";
+        s.src = "https://cdn.jsdelivr.net/npm/@sentry/browser@8/bundle/sentry.min.js";
+        s.onload = function () {
+          try {
+            window.Sentry.init({
+              dsn: CFG.SENTRY_DSN,
+              release: "aplikasikund@" + (CFG.APP_VERSION || "1.12.1"),
+              environment: (window.APLIKASIKU_MODE === "supabase") ? "production" : "demo"
+            });
+          } catch (e) { /* abaikan */ }
+        };
+        document.head.appendChild(s);
+      }
+    } catch (e) { /* monitoring tidak boleh pernah mengganggu halaman */ }
+  }
+  initExternalMonitors();
 
   /* =================== Ekspor namespace eksplisit =================== */
   var ui = {

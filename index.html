@@ -7,6 +7,7 @@
   <meta name="description" content="Katalog aplikasi digital profesional untuk bisnis, lembaga, sekolah, dan organisasi: HRMS, keuangan, sekolah, CRM, administrasi, hingga sistem custom. Konsultasi gratis.">
   <meta name="keywords" content="aplikasi bisnis, HRMS, sistem keuangan, aplikasi sekolah, CRM, aplikasi custom, digitalisasi">
   <link rel="canonical" href="">
+  <link rel="alternate" type="application/rss+xml" title="RSS Aplikasiku.nd" href="feed.xml">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Aplikasiku.nd — Kerja Jadi Lebih Mudah">
   <meta property="og:description" content="Temukan aplikasi digital untuk bisnis, sekolah, yayasan, dan organisasi. Konsultasi gratis.">
@@ -14,19 +15,23 @@
   <meta property="og:locale" content="id_ID">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="favicon.ico" sizes="48x48">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0A1F44">
-  <link rel="apple-touch-icon" href="assets/img/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <link rel="stylesheet" href="css/style.css?v=1.6">
+  <link rel="stylesheet" href="css/style.css?v=1.11">
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"Organization","name":"Aplikasiku.nd","slogan":"Kerja Jadi Lebih Mudah","description":"Katalog dan pengembangan aplikasi digital untuk bisnis, lembaga, sekolah, dan organisasi.","url":"","logo":"assets/img/logo-mark.svg","sameAs":[]}
   </script>
 </head>
 <body data-page="home">
+  <a class="skip-link" href="#main-content">Langsung ke konten utama</a>
 
   <!-- ================= NAVBAR ================= -->
   <header class="navbar">
@@ -56,7 +61,7 @@
     <a class="btn btn--primary" href="kontak.html">Konsultasi Gratis</a>
   </nav>
 
-  <main>
+  <main id="main-content">
     <!-- ================= HERO ================= -->
     <section class="hero">
       <div class="container hero__inner">
@@ -89,8 +94,8 @@
               </div>
             </div>
           </div>
-          <div class="float-chip float-chip--1"><i class="fa-solid fa-users"></i><div><b>1.500+ Pengguna</b><span>di berbagai lembaga</span></div></div>
-          <div class="float-chip float-chip--2"><i class="fa-solid fa-rocket"></i><div><b>120+ Proyek</b><span>selesai dikerjakan</span></div></div>
+          <div class="float-chip float-chip--1"><i class="fa-solid fa-cubes"></i><div><b id="chip-apps">Aplikasi</b><span>siap pakai &amp; teruji di katalog</span></div></div>
+          <div class="float-chip float-chip--2"><i class="fa-solid fa-tags"></i><div><b id="chip-cats">Kategori</b><span>beragam bidang &amp; jenis sistem</span></div></div>
         </div>
       </div>
     </section>
@@ -99,11 +104,12 @@
     <div class="stats">
       <div class="container">
         <div class="stats__grid">
-          <div class="stat-card"><div class="stat-card__num"><span id="stat-apps" data-count="10">0</span></div><div class="stat-card__label">Total Aplikasi</div></div>
-          <div class="stat-card"><div class="stat-card__num"><span id="stat-cats" data-count="10">0</span></div><div class="stat-card__label">Total Kategori</div></div>
-          <div class="stat-card"><div class="stat-card__num"><span id="stat-users" data-count="1500">0</span></div><div class="stat-card__label">Total Pengguna</div></div>
-          <div class="stat-card"><div class="stat-card__num"><span id="stat-projects" data-count="120">0</span></div><div class="stat-card__label">Proyek Selesai</div></div>
+          <div class="stat-card"><div class="stat-card__num"><span id="stat-apps" data-count="0">0</span></div><div class="stat-card__label">Total Aplikasi</div></div>
+          <div class="stat-card"><div class="stat-card__num"><span id="stat-cats" data-count="0">0</span></div><div class="stat-card__label">Total Kategori</div></div>
+          <div class="stat-card"><div class="stat-card__num"><span id="stat-projects" data-count="0">0</span></div><div class="stat-card__label">Proyek Selesai</div></div>
+          <div class="stat-card"><div class="stat-card__num"><span id="stat-views" data-count="0">0</span></div><div class="stat-card__label">Total Dilihat</div></div>
         </div>
+        <p class="stats__note"><i class="fa-solid fa-circle-info"></i>Semua angka dihitung otomatis dari katalog &amp; penggunaan nyata — diperbarui sendiri, bukan angka hiasan.</p>
       </div>
     </div>
 
@@ -221,19 +227,19 @@
       </div>
       <div class="footer__bottom">
         <div>© <span data-year>2026</span> Aplikasiku.nd — <span data-footer-note>Kerja Jadi Lebih Mudah.</span></div>
-        <div><a href="katalog.html">Katalog</a> &nbsp;·&nbsp; <a href="layanan.html">Layanan</a> &nbsp;·&nbsp; <a href="login.html">Login Admin</a> &nbsp;·&nbsp; <a href="kebijakan-privasi.html">Kebijakan Privasi</a></div>
+        <div><a href="katalog.html">Katalog</a> &nbsp;·&nbsp; <a href="layanan.html">Layanan</a> &nbsp;·&nbsp; <a href="login.html">Login Admin</a> &nbsp;·&nbsp; <a href="kebijakan-privasi.html">Kebijakan Privasi</a> &nbsp;·&nbsp; <a href="syarat-ketentuan.html">Syarat &amp; Ketentuan</a></div>
       </div>
     </div>
   </footer>
 
   <a class="wa-float" data-set-wa href="#" target="_blank" rel="noopener" aria-label="Chat WhatsApp Aplikasiku.nd"><i class="fa-brands fa-whatsapp"></i></a>
 
-  <script src="js/config.js?v=1.6"></script>
-  <script src="js/demo-data.js?v=1.6"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
-  <script src="js/supabase.js?v=1.6" defer></script>
-  <script src="js/core.js?v=1.6" defer></script>
-  <script src="js/page-home.js?v=1.6" defer></script>
-  <script src="js/main.js?v=1.6" defer></script>
+  <script src="js/config.js?v=1.12.1" defer></script>
+  <script src="js/demo-data.js?v=1.12" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" defer></script>
+  <script src="js/supabase.js?v=1.12" defer></script>
+  <script src="js/core.js?v=1.12.1" defer></script>
+  <script src="js/page-home.js?v=1.11" defer></script>
+  <script src="js/main.js?v=1.11" defer></script>
 </body>
 </html>
