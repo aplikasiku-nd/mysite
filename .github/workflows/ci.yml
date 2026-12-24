@@ -1,7 +1,7 @@
 # ============================================================
 # APLIKASIKU.ND — CI (QA-001 + REL-001)
 # ------------------------------------------------------------
-# Menjalankan: (1) lint sintaks semua JS, (2) sembilan uji browser
+# Menjalankan: (1) lint sintaks semua JS, (2) uji browser standar dan regresi
 # Playwright. CI merah = jangan terima rilis.
 # ============================================================
 
@@ -19,10 +19,10 @@ jobs:
     name: Lint sintaks JavaScript
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 24
       - name: node --check seluruh file JS
         run: npm run lint
 
@@ -31,20 +31,22 @@ jobs:
     runs-on: ubuntu-latest
     needs: lint
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 24
       - name: Install dependensi
-        run: npm install
+        run: npm ci
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Jalankan uji
         run: npx playwright test
       - name: Simpan laporan bila gagal
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: playwright-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            test-results/
           retention-days: 7

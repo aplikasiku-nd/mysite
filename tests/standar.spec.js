@@ -46,7 +46,18 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("fs");
 
+async function isolateDemo(page) {
+  const DEMO_CFG = "window.APLIKASIKU_CONFIG={APP_VERSION:'1.12.1',SUPABASE_URL:'',SUPABASE_ANON_KEY:'',STORAGE_BUCKET:'media',DEFAULT_WHATSAPP:'6281214447790',SITE_URL:'',TURNSTILE_SITE_KEY:'',DEMO_ADMIN_EMAIL:'admin@aplikasiku.nd',DEMO_ADMIN_PASSWORD:'demo1234'};window.APLIKASIKU_MODE=(window.APLIKASIKU_CONFIG.SUPABASE_URL&&window.APLIKASIKU_CONFIG.SUPABASE_ANON_KEY)?'supabase':'demo';";
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    return url.origin === "http://localhost:8901" ? route.continue() : route.abort();
+  });
+  await page.route("**/js/config.js*", route => route.fulfill({contentType: "application/javascript", body: DEMO_CFG}));
+}
+
+
 test.describe("Standar digital Aplikasiku.nd", function () {
+  test.beforeEach(async function ({ page }) { await isolateDemo(page); });
 
   test("1. Beranda memuat katalog & statistik", async function ({ page }) {
     await page.goto("index.html", { waitUntil: "domcontentloaded" });
@@ -245,7 +256,7 @@ test.describe("Standar digital Aplikasiku.nd", function () {
 test.describe("Dashboard realtime & ekspor lengkap (v1.9)", function () {
   test.use({ serviceWorkers: "block" });
 
-  const DEMO_CFG = "window.APLIKASIKU_CONFIG={SUPABASE_URL:'',SUPABASE_ANON_KEY:'',STORAGE_BUCKET:'media',DEFAULT_WHATSAPP:'6281214447790',SITE_URL:'',TURNSTILE_SITE_KEY:'',DEMO_ADMIN_EMAIL:'admin@aplikasiku.nd',DEMO_ADMIN_PASSWORD:'demo1234'};window.APLIKASIKU_MODE=(window.APLIKASIKU_CONFIG.SUPABASE_URL&&window.APLIKASIKU_CONFIG.SUPABASE_ANON_KEY)?'supabase':'demo';";
+  const DEMO_CFG = "window.APLIKASIKU_CONFIG={APP_VERSION:'1.12.1',SUPABASE_URL:'',SUPABASE_ANON_KEY:'',STORAGE_BUCKET:'media',DEFAULT_WHATSAPP:'6281214447790',SITE_URL:'',TURNSTILE_SITE_KEY:'',DEMO_ADMIN_EMAIL:'admin@aplikasiku.nd',DEMO_ADMIN_PASSWORD:'demo1234'};window.APLIKASIKU_MODE=(window.APLIKASIKU_CONFIG.SUPABASE_URL&&window.APLIKASIKU_CONFIG.SUPABASE_ANON_KEY)?'supabase':'demo';";
 
   async function loginAdminDemo(page) {
     // v1.10: blokir SEMUA permintaan eksternal (font Google, Font

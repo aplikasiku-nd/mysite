@@ -8,6 +8,8 @@ const { defineConfig } = require("@playwright/test");
 
 module.exports = defineConfig({
   testDir: "tests",
+  testMatch: ["**/standar.spec.js", "**/regresi.spec.js"],
+  reporter: [["list"], ["html", { open: "never" }]],
   timeout: 90000, /* CDN font/supabase-js di jaringan lambat dapat menunda domcontentloaded */
   navigationTimeout: 90000,
   expect: { timeout: 10000 },
@@ -16,6 +18,8 @@ module.exports = defineConfig({
   use: {
     baseURL: "http://localhost:8901",
     headless: true,
+    serviceWorkers: "block",
+    trace: "retain-on-failure",
     viewport: { width: 1280, height: 800 }
   },
   webServer: {
