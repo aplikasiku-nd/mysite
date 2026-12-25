@@ -1,37 +1,6 @@
-# ============================================================
-# APLIKASIKU.ND — .github/workflows/backup.yml (v1.12.1, OPS-001)
-# ------------------------------------------------------------
-# CADANGAN DATABASE OTOMATIS MINGGUAN (pg_dump penuh + skema).
-#
-# CARA MENGAKTIFKAN (sekali saja, ±5 menit):
-#   1. Ambil URI database (DISARANKAN: Session Pooler):
-#      Supabase Dashboard -> Connect -> "Session pooler" -> salin
-#      URI, ganti [YOUR-PASSWORD] dengan password database asli.
-#      Format: postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
-#      (Pakai SESSION pooler port 5432 — BUKAN Transaction pooler
-#      port 6543; pg_dump tidak cocok dengan mode transaction.)
-#
-#      Kenapa pooler? Koneksi langsung db.<ref>.supabase.co pada
-#      project baru hanya merespons IPv6, sedangkan runner GitHub
-#      Actions TIDAK punya IPv6 — pg_dump akan gagal "Network is
-#      unreachable". Pooler mendukung IPv4.
-#
-#   2. Di repo GitHub: Settings -> Secrets and variables -> Actions
-#      -> New repository secret:
-#         Name   : SUPABASE_DB_URL
-#         Secret : <URI dari langkah 1>
-#
-#   3. Uji sekali: tab Actions -> "Backup Database" -> Run workflow.
-#      Setelah itu backup berjalan sendiri setiap Minggu 01:00 UTC
-#      (08.00 WIB); hasil disimpan sebagai artifact repo dengan
-#      retensi 90 hari, lengkap ringkasan isi dump di halaman run.
-#
-# PULIHKAN (docs/DR-BCP.md): unduh artifact terbaru, lalu
-#   gunzip -c cadangan-aplikasikund-<tanggal>.sql.gz > cadangan.sql
-#   psql "$SUPABASE_DB_URL" -f cadangan.sql
-# — uji pulihkan DI PROJECT UJI terlebih dahulu, bukan produksi.
-# ============================================================
-
+# APLIKASIKU.ND — Backup Database v1.2 Security Hardening
+# Secret: SUPABASE_DB_URL dan BACKUP_ENCRYPTION_KEY (Base64 32 byte).
+# Hanya ciphertext dan checksum boleh diunggah.
 name: Backup Database
 
 on:
@@ -46,8 +15,20 @@ jobs:
   dump:
     name: pg_dump + verifikasi + artifact
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
+      - name: Validasi kunci enkripsi
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          python3 - <<'PYKEY'
+          import os, base64
+          try:
+              assert len(base64.b64decode(os.environ["BACKUP_ENCRYPTION_KEY"], validate=True)) == 32
+          except Exception:
+              raise SystemExit("Kunci harus Base64 dari 32 byte acak.")
+          print("Format kunci valid.")
+          PYKEY
       - name: Validasi secret
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -127,56 +108,70 @@ jobs:
             exit 1
           fi
 
-      - name: Dump seluruh database
+      - name: Dump, enkripsi dan verifikasi
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          PGCONNECT_TIMEOUT: "15"
+          PGSSLMODE: require
         run: |
-          TANGGAL=$(date -u +%Y%m%d-%H%M)
-          pg_dump "$SUPABASE_DB_URL" \
-            --no-owner --no-privileges \
-            --file "cadangan-aplikasikund-${TANGGAL}.sql"
-          pg_dump "$SUPABASE_DB_URL" \
-            --no-owner --no-privileges --schema-only \
-            --file "skema-aplikasikund-${TANGGAL}.sql"
-          gzip -f "cadangan-aplikasikund-${TANGGAL}.sql"
-          echo "TANGGAL=${TANGGAL}" >> "$GITHUB_ENV"
-
-      - name: Pemeriksaan kewarasan dump + ringkasan
-        run: |
-          SQL="cadangan-aplikasikund-${TANGGAL}.sql.gz"
-          SCHEMA="skema-aplikasikund-${TANGGAL}.sql"
-          test -s "$SQL" || { echo "::error::Berkas dump kosong/tidak ada — backup dianggap gagal."; exit 1; }
-          UKURAN=$(du -h "$SQL" | cut -f1)
-          TABEL=$(gunzip -c "$SQL" | grep -c "^CREATE TABLE" || true)
-          COPYX=$(gunzip -c "$SQL" | grep -c "^COPY " || true)
-          echo "Dump: ${UKURAN} | tabel: ${TABEL} | blok data (COPY): ${COPYX}"
-          if [ "${TABEL:-0}" -eq 0 ]; then
-            echo "::warning::Tidak ada CREATE TABLE terdeteksi — periksa isi dump dan koneksi."
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          out="$RUNNER_TEMP/encrypted-backup"
+          mkdir -p "$out"
+          python3 -m venv "$work/venv"
+          "$work/venv/bin/pip" install --quiet cryptography
+          export WORK="$work" OUT="$out"
+          if ! pg_dump "$SUPABASE_DB_URL" --no-password --no-owner --no-privileges --file "$work/database.sql" 2>"$work/error.log"; then
+            echo "::error::Dump database gagal."
+            exit 1
           fi
-          {
-            echo "## Cadangan database selesai"
-            echo ""
-            echo "| Item | Nilai |"
-            echo "|---|---|"
-            echo "| Waktu (UTC) | $(date -u '+%Y-%m-%d %H:%M') |"
-            echo "| Ukuran dump (.sql.gz) | ${UKURAN} |"
-            echo "| Jumlah tabel | ${TABEL} |"
-            echo "| Blok data (COPY) | ${COPYX} |"
-            echo "| Skema terpisah | ${SCHEMA} |"
-            echo ""
-            echo "**Pulihkan** (selalu uji di project uji dulu — docs/DR-BCP.md):"
-            echo '```bash'
-            echo "gunzip -c cadangan-aplikasikund-*.sql.gz > cadangan.sql"
-            echo 'psql "$SUPABASE_DB_URL" -f cadangan.sql'
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if ! pg_dump "$SUPABASE_DB_URL" --no-password --no-owner --no-privileges --schema-only --file "$work/schema.sql" 2>"$work/error.log"; then
+            echo "::error::Dump skema gagal."
+            exit 1
+          fi
+          test -s "$work/database.sql"
+          test -s "$work/schema.sql"
+          gzip "$work/database.sql"
+          gzip -t "$work/database.sql.gz"
+          "$work/venv/bin/python" - <<'PYENC'
+          import os, base64, secrets, io, zipfile, hashlib
+          from pathlib import Path
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          work, out = Path(os.environ['WORK']), Path(os.environ['OUT'])
+          key = base64.b64decode(os.environ['BACKUP_ENCRYPTION_KEY'], validate=True)
+          buf = io.BytesIO()
+          with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+              for name in ('database.sql.gz', 'schema.sql'):
+                  z.write(work / name, name)
+          plain = buf.getvalue()
+          magic = b'AKND1'
+          nonce = secrets.token_bytes(12)
+          aes = AESGCM(key)
+          encrypted = magic + nonce + aes.encrypt(nonce, plain, magic)
+          target = out / 'backup.aesgcm'
+          target.write_bytes(encrypted)
+          saved = target.read_bytes()
+          recovered = aes.decrypt(saved[5:17], saved[17:], saved[:5])
+          if recovered != plain:
+              raise SystemExit('Verifikasi dekripsi gagal')
+          with zipfile.ZipFile(io.BytesIO(recovered)) as z:
+              if z.testzip() is not None:
+                  raise SystemExit('Integritas ZIP gagal')
+          (out / 'SHA256SUMS').write_text(hashlib.sha256(saved).hexdigest() + '  backup.aesgcm\n')
+          print('Enkripsi dan verifikasi dekripsi berhasil.')
+          PYENC
+          (cd "$out" && sha256sum -c SHA256SUMS)
+          echo '## Backup terenkripsi berhasil diverifikasi' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Unggah artifact (retensi 90 hari)
+      - name: Unggah hanya artifact terenkripsi
         uses: actions/upload-artifact@v4
         with:
-          name: cadangan-database-${{ github.run_id }}
+          name: cadangan-terenkripsi-${{ github.run_id }}
           path: |
-            cadangan-aplikasikund-*.sql.gz
-            skema-aplikasikund-*.sql
+            ${{ runner.temp }}/encrypted-backup/backup.aesgcm
+            ${{ runner.temp }}/encrypted-backup/SHA256SUMS
           retention-days: 90
           if-no-files-found: error
