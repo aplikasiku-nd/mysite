@@ -83,18 +83,49 @@ jobs:
           sudo apt-get install -y -qq postgresql-client-17
           psql --version && pg_dump --version
 
+      
       - name: Uji koneksi database
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGCONNECT_TIMEOUT: "15"
+          PGSSLMODE: require
         run: |
-          if ! psql "$SUPABASE_DB_URL" -tAc "select current_database();" > /dev/null 2>&1; then
-            echo "::error::Gagal terhubung ke database. Periksa tiga hal berikut:"
-            echo "  1. [YOUR-PASSWORD] pada URI masih belum diganti dengan password asli."
-            echo "  2. Password salah / sudah diubah (reset: Supabase Dashboard -> Settings -> Database)."
-            echo "  3. Memakai koneksi langsung db.<ref>.supabase.co (IPv6-only) — pakai URI Session Pooler."
+          echo "Memulai diagnostik koneksi database..."
+
+          if RESULT=$(psql "$SUPABASE_DB_URL" -w -X -tAc "SELECT 1;" 2>&1); then
+            echo "Koneksi database berhasil."
+          else
+            case "$RESULT" in
+              *"password authentication failed"*)
+                echo "::error::AUTH_FAILED - Password database ditolak."
+                ;;
+              *"Tenant or user not found"*)
+                echo "::error::USER_NOT_FOUND - Username atau project reference tidak sesuai."
+                ;;
+              *"could not translate host name"*)
+                echo "::error::DNS_ERROR - Host database tidak ditemukan."
+                ;;
+              *"Connection refused"*)
+                echo "::error::CONNECTION_REFUSED - Koneksi ditolak."
+                ;;
+              *"timeout"*|*"timed out"*)
+                echo "::error::TIMEOUT - Koneksi database melebihi batas waktu."
+                ;;
+              *"invalid percent-encoded"*|*"invalid URI"*)
+                echo "::error::URI_ERROR - Format URI atau URL encoding tidak valid."
+                ;;
+              *"SSL"*|*"ssl"*)
+                echo "::error::SSL_ERROR - Koneksi SSL bermasalah."
+                ;;
+              *"no password supplied"*)
+                echo "::error::PASSWORD_MISSING - Password tidak tersedia."
+                ;;
+              *)
+                echo "::error::UNKNOWN_ERROR - Koneksi gagal, perlu diagnostik lanjutan."
+                ;;
+            esac
             exit 1
           fi
-          echo "Koneksi OK — database: $(psql "$SUPABASE_DB_URL" -tAc 'select current_database();')"
 
       - name: Dump seluruh database
         env:
